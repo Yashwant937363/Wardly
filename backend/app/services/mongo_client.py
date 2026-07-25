@@ -251,3 +251,56 @@ def init_usage_on_startup(models: list[str]) -> None:
             reset_window_if_stale(k["label"], model, "minute", MINUTE_WINDOW_SECONDS)
             reset_window_if_stale(k["label"], model, "day", DAY_WINDOW_SECONDS)
     print(f"[mongo_client] Initialized usage windows for {len(keys)} key(s) x {len(models)} model(s).")
+
+
+# --- Dashboard queries -------------------------------------------------------
+# Read-only aggregations over token_usage for the usage dashboard. All of
+# these hit the raw per-request log (not the live minute/day counters on
+# api_keys), so they reflect full history rather than just the current
+# rate-limit window.
+ 
+def get_tracked_models() -> list[str]:
+    """
+    Distinct models that have ever actually been logged. Falls back to the
+    app's two known models if nothing has been logged yet, so the dashboard
+    isn't empty on day one.
+    """
+    models = token_usage_collection.distinct("model")
+    return models or ["qwen/qwen3.6-27b", "openai/gpt-oss-120b"]
+ 
+ 
+def get_usage_totals(since: datetime) -> dict:
+    """Total tokens + request count logged since `since`."""
+    pipeline = [
+        {"$match": {"timestamp": {"$gte": since}}},
+        {"$group": {"_id": None, "tokens": {"$sum": "$total_tokens"}, "requests": {"$sum": 1}}},
+    ]
+    result = list(token_usage_collection.aggregate(pipeline))
+    if not result:
+        return {"tokens": 0, "requests": 0}
+    return {"tokens": result[0]["tokens"], "requests": result[0]["requests"]}
+ 
+ 
+def get_usage_grouped(since: datetime, group_field: str) -> list[dict]:
+    """Tokens + requests since `since`, grouped by `group_field` (e.g. 'model' or 'function')."""
+    pipeline = [
+        {"$match": {"timestamp": {"$gte": since}}},
+        {
+            "$group": {
+                "_id": f"${group_field}",
+                "tokens": {"$sum": "$total_tokens"},
+                "requests": {"$sum": 1},
+            }
+        },
+        {"$sort": {"tokens": -1}},
+    ]
+    return [
+        {"name": doc["_id"], "tokens": doc["tokens"], "requests": doc["requests"]}
+        for doc in token_usage_collection.aggregate(pipeline)
+    ]
+ 
+ 
+def get_recent_usage_logs(limit: int = 25) -> list[dict]:
+    """Most recent individual requests, newest first, for a raw activity table."""
+    docs = token_usage_collection.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit)
+    return list(docs)

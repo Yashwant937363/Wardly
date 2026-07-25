@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wardly · Token Usage</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #14161c;
+        --surface: #1b1e27;
+        --card: #20242f;
+        --hairline: #2a2f3d;
+        --text: #e7e9ee;
+        --muted: #8b92a4;
+        --gold: #e3a857;
+        --teal: #43c6ac;
+        --rose: #e5556b;
+        --track: #2c313f;
+        --radius: 14px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation-duration: 0.001ms !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono {
+        font-family: "IBM Plex Mono", monospace;
+      }
+      .display {
+        font-family: "Space Grotesk", sans-serif;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 32px;
+        border-bottom: 1px solid var(--hairline);
+        position: sticky;
+        top: 0;
+        background: rgba(20, 22, 28, 0.92);
+        backdrop-filter: blur(6px);
+        z-index: 10;
+      }
+      header h1 {
+        font-size: 20px;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      header h1 span {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .live {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--teal);
+        box-shadow: 0 0 0 0 rgba(67, 198, 172, 0.6);
+        animation: pulse 2s infinite;
+      }
+      .dot.stale {
+        background: var(--rose);
+        animation: none;
+      }
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(67, 198, 172, 0.45);
+        }
+        70% {
+          box-shadow: 0 0 0 7px rgba(67, 198, 172, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(67, 198, 172, 0);
+        }
+      }
+
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 32px 64px;
+      }
+
+      .section-title {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: 36px 0 14px;
+        font-weight: 600;
+      }
+      .section-title:first-child {
+        margin-top: 0;
+      }
+
+      .totals-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 14px;
+      }
+      .total-card {
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+      }
+      .total-card .label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .total-card .value {
+        font-size: 26px;
+        font-weight: 600;
+      }
+      .total-card .value .unit {
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 500;
+        margin-left: 4px;
+      }
+
+      .keys-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      .key-card {
+        background: var(--card);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+      }
+      .key-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .key-label {
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 20px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .badge.active {
+        background: rgba(67, 198, 172, 0.14);
+        color: var(--teal);
+      }
+      .badge.inactive {
+        background: rgba(229, 85, 107, 0.14);
+        color: var(--rose);
+      }
+
+      .model-row {
+        padding: 12px 0;
+        border-top: 1px solid var(--hairline);
+      }
+      .model-row:first-of-type {
+        border-top: none;
+      }
+      .model-name {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+
+      .gauges {
+        display: flex;
+        gap: 22px;
+      }
+      .gauge-block {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .gauge-ring {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: conic-gradient(
+          var(--gcolor) calc(var(--pct) * 1%),
+          var(--track) 0
+        );
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.4s ease;
+      }
+      .gauge-hole {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--card);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .gauge-hole span {
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .gauge-caption {
+        font-size: 10.5px;
+        color: var(--muted);
+        text-align: center;
+        line-height: 1.4;
+      }
+
+      .breakdown-cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      @media (max-width: 720px) {
+        .breakdown-cols {
+          grid-template-columns: 1fr;
+        }
+      }
+      .breakdown-card {
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+      }
+      .bd-row {
+        margin-bottom: 12px;
+      }
+      .bd-row:last-child {
+        margin-bottom: 0;
+      }
+      .bd-row-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        margin-bottom: 5px;
+      }
+      .bd-row-top .name {
+        font-weight: 500;
+      }
+      .bd-row-top .num {
+        color: var(--muted);
+      }
+      .bd-bar-track {
+        height: 6px;
+        border-radius: 4px;
+        background: var(--track);
+        overflow: hidden;
+      }
+      .bd-bar-fill {
+        height: 100%;
+        background: var(--gold);
+        border-radius: 4px;
+        transition: width 0.4s ease;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .activity-card {
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      thead th {
+        text-align: left;
+        padding: 10px 16px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        border-bottom: 1px solid var(--hairline);
+        font-weight: 600;
+      }
+      tbody td {
+        padding: 9px 16px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+      tbody tr:hover {
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .tok-total {
+        font-weight: 600;
+      }
+
+      .empty {
+        color: var(--muted);
+        font-size: 13px;
+        padding: 24px;
+        text-align: center;
+      }
+      .error-banner {
+        background: rgba(229, 85, 107, 0.1);
+        border: 1px solid rgba(229, 85, 107, 0.35);
+        color: var(--rose);
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 13px;
+        margin-bottom: 24px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Wardly <span>· Token Usage</span></h1>
+      <div class="live">
+        <span class="dot" id="liveDot"></span>
+        <span id="liveText">Live · updated just now</span>
+      </div>
+    </header>
+
+    <main>
+      <div class="error-banner" id="errorBanner"></div>
+
+      <div class="section-title">Today</div>
+      <div class="totals-row" id="totalsRow"></div>
+
+      <div class="section-title">API Keys</div>
+      <div class="keys-grid" id="keysGrid">
+        <div class="empty">Loading…</div>
+      </div>
+
+      <div class="section-title">By Function &amp; Model (today)</div>
+      <div class="breakdown-cols">
+        <div class="breakdown-card">
+          <div id="byFunction"><div class="empty">Loading…</div></div>
+        </div>
+        <div class="breakdown-card">
+          <div id="byModel"><div class="empty">Loading…</div></div>
+        </div>
+      </div>
+
+      <div class="section-title">Recent Activity</div>
+      <div class="activity-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Key</th>
+              <th>Model</th>
+              <th>Function</th>
+              <th>In</th>
+              <th>Out</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="recentBody">
+            <tr>
+              <td colspan="7" class="empty">Loading…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <script>
+      const POLL_MS = 10000;
+      let lastFetchAt = null;
+
+      function fmtNum(n) {
+        if (n === null || n === undefined) return "–";
+        if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "K";
+        return String(n);
+      }
+      function shortModel(m) {
+        return m.includes("/") ? m.split("/")[1] : m;
+      }
+      function gaugeColor(pct) {
+        if (pct >= 85) return "var(--rose)";
+        if (pct >= 60) return "var(--gold)";
+        return "var(--teal)";
+      }
+      function pctOf(tokens, limit) {
+        if (!limit) return 0;
+        return Math.max(0, Math.min(100, Math.round((tokens / limit) * 100)));
+      }
+      function timeAgo(iso) {
+        const d = new Date(iso);
+        const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+        if (s < 60) return s + "s ago";
+        if (s < 3600) return Math.round(s / 60) + "m ago";
+        return Math.round(s / 3600) + "h ago";
+      }
+      function timeShort(iso) {
+        const d = new Date(iso);
+        return d.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      function renderTotals(data) {
+        const el = document.getElementById("totalsRow");
+        el.innerHTML = `
+    <div class="total-card">
+      <div class="label">Tokens today</div>
+      <div class="value mono">${fmtNum(data.totals_today.tokens)}</div>
+    </div>
+    <div class="total-card">
+      <div class="label">Requests today</div>
+      <div class="value mono">${data.totals_today.requests}</div>
+    </div>
+    <div class="total-card">
+      <div class="label">Tokens this minute</div>
+      <div class="value mono">${fmtNum(data.totals_minute.tokens)}</div>
+    </div>
+    <div class="total-card">
+      <div class="label">Requests this minute</div>
+      <div class="value mono">${data.totals_minute.requests}</div>
+    </div>
+  `;
+      }
+
+      function renderKeys(keys) {
+        const grid = document.getElementById("keysGrid");
+        if (!keys.length) {
+          grid.innerHTML =
+            '<div class="empty">No API keys registered yet.</div>';
+          return;
+        }
+        grid.innerHTML = keys
+          .map((k) => {
+            const modelsHtml = Object.entries(k.models)
+              .map(([model, u]) => {
+                const minPct = pctOf(u.minute.tokens, u.minute.tpm_limit);
+                const dayPct = pctOf(u.day.tokens, u.day.tpd_limit);
+                return `
+        <div class="model-row">
+          <div class="model-name mono">${shortModel(model)}</div>
+          <div class="gauges">
+            <div class="gauge-block">
+              <div class="gauge-ring" style="--pct:${minPct}; --gcolor:${gaugeColor(minPct)}">
+                <div class="gauge-hole"><span>${minPct}%</span></div>
+              </div>
+              <div class="gauge-caption mono">MIN<br>${fmtNum(u.minute.tokens)}/${fmtNum(u.minute.tpm_limit)}</div>
+            </div>
+            <div class="gauge-block">
+              <div class="gauge-ring" style="--pct:${dayPct}; --gcolor:${gaugeColor(dayPct)}">
+                <div class="gauge-hole"><span>${dayPct}%</span></div>
+              </div>
+              <div class="gauge-caption mono">DAY<br>${fmtNum(u.day.tokens)}/${fmtNum(u.day.tpd_limit)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+              })
+              .join("");
+
+            return `
+      <div class="key-card">
+        <div class="key-card-head">
+          <div class="key-label mono">${k.label}</div>
+          <div class="badge ${k.active ? "active" : "inactive"}">${k.active ? "ACTIVE" : "INACTIVE"}</div>
+        </div>
+        ${modelsHtml}
+      </div>
+    `;
+          })
+          .join("");
+      }
+
+      function renderBreakdown(elId, rows, totalKey) {
+        const el = document.getElementById(elId);
+        if (!rows.length) {
+          el.innerHTML =
+            '<div class="empty">No requests logged yet today.</div>';
+          return;
+        }
+        const max = Math.max(...rows.map((r) => r.tokens), 1);
+        el.innerHTML = rows
+          .map(
+            (r) => `
+    <div class="bd-row">
+      <div class="bd-row-top">
+        <span class="name mono">${shortModel(r.name)}</span>
+        <span class="num mono">${fmtNum(r.tokens)} tok · ${r.requests} req</span>
+      </div>
+      <div class="bd-bar-track"><div class="bd-bar-fill" style="width:${((r.tokens / max) * 100).toFixed(1)}%"></div></div>
+    </div>
+  `,
+          )
+          .join("");
+      }
+
+      function renderRecent(rows) {
+        const body = document.getElementById("recentBody");
+        if (!rows.length) {
+          body.innerHTML =
+            '<tr><td colspan="7" class="empty">No requests logged yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = rows
+          .map(
+            (r) => `
+    <tr>
+      <td class="mono">${timeShort(r.timestamp)}</td>
+      <td class="mono">${r.key_label}</td>
+      <td class="mono">${shortModel(r.model)}</td>
+      <td>${r.function}</td>
+      <td class="mono">${r.input_tokens}</td>
+      <td class="mono">${r.output_tokens}</td>
+      <td class="mono tok-total">${r.total_tokens}</td>
+    </tr>
+  `,
+          )
+          .join("");
+      }
+
+      async function fetchOverview() {
+        const dot = document.getElementById("liveDot");
+        const liveText = document.getElementById("liveText");
+        const errorBanner = document.getElementById("errorBanner");
+        try {
+          const res = await fetch("/api/dashboard/overview", {
+            cache: "no-store",
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+
+          renderTotals(data);
+          renderKeys(data.keys);
+          renderBreakdown("byFunction", data.by_function_today);
+          renderBreakdown("byModel", data.by_model_today);
+          renderRecent(data.recent);
+
+          lastFetchAt = new Date();
+          dot.classList.remove("stale");
+          liveText.textContent = "Live · updated just now";
+          errorBanner.style.display = "none";
+        } catch (err) {
+          dot.classList.add("stale");
+          liveText.textContent = "Connection issue";
+          errorBanner.style.display = "block";
+          errorBanner.textContent = `Couldn't refresh dashboard data: ${err.message}. Retrying every ${POLL_MS / 1000}s.`;
+        }
+      }
+
+      // Tick the "updated Xs ago" text between polls without refetching.
+      setInterval(() => {
+        if (!lastFetchAt) return;
+        const liveText = document.getElementById("liveText");
+        const secs = Math.round((Date.now() - lastFetchAt.getTime()) / 1000);
+        liveText.textContent =
+          secs < 5 ? "Live · updated just now" : `Live · updated ${secs}s ago`;
+      }, 1000);
+
+      fetchOverview();
+      setInterval(fetchOverview, POLL_MS);
+    </script>
+  </body>
+</html>

@@ -28,8 +28,8 @@ from typing import Optional
 
 import groq
 
-# Adjust this import to match your project layout, e.g. `from app.db.mongo_client import ...`
-import app.services.mongo_client as mongo_client
+# Matches this project's real layout (app/services/mongo_client.py)
+from app.services import mongo_client
 
 # --- API keys come from .env, not Mongo -------------------------------------
 # GROQ_API_KEYS="gsk_xxx1,gsk_xxx2,gsk_xxx3" in your .env file.
@@ -101,7 +101,6 @@ def init_on_startup() -> None:
          so newly added keys get tracked and the pool always matches the .env file.
       2. Resets any stale usage windows (minute/day) left over from before a restart.
     """
-    print(_LABEL_TO_KEY)
     for label in _LABEL_TO_KEY:
         mongo_client.ensure_api_key_label(label, active=True)
     mongo_client.init_usage_on_startup(list(MODEL_LIMITS.keys()))
@@ -216,8 +215,3 @@ def finalize_usage(key_label: str, model: str, function_name: str, usage, reserv
 def release_reservation(key_label: str, model: str, reserved_tokens: int) -> None:
     """Safety net: releases a reservation for a request that never completed."""
     mongo_client.adjust_reserved_tokens(key_label, model, -reserved_tokens)
-
-
-if __name__ == "__main__":
-    keys = _load_keys_from_env()
-    print(keys)
