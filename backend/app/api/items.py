@@ -50,7 +50,7 @@ async def process_and_store_item(
     schema = get_item_class(category)
 
     analysis, embedding, segmented_url  = await asyncio.gather(
-        analyze_clothing_image( output_path,category=category),
+        asyncio.to_thread(analyze_clothing_image, output_path,category=category),
         asyncio.to_thread(generate_embedding, output_path),
         asyncio.to_thread(upload_to_cloudinary, cutout_path, folder=folder)
     )

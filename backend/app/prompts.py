@@ -128,175 +128,173 @@ def _build(schema_lines: str, guidance_lines: str) -> str:
     return _PROMPT_HEADER.replace("{schema}", schema_lines).replace("{guidance}", guidance_lines)
 
 
-CATEGORY_METADATA_PROMPTS: dict[Category, str] = {
-
-    # ---- Topwear -> TopwearMetadata(sleeveType, neckline, fit, pattern, length) ----
-    Category.TOPWEAR: _build(
-        schema_lines="""{
-  "sleeveType": "<string>",
+CATEGORY_METADATA_PARTS: dict[Category, tuple[str, str]] = {
+    Category.TOPWEAR: (
+        '''"sleeveType": "<string>",
   "neckline": "<string>",
   "fit": "<string>",
   "pattern": "<string>",
-  "length": "<string>"
-}""",
-        guidance_lines="""- sleeveType: how the sleeves are cut, e.g. "Full", "Half", "Sleeveless", "3-quarter", "Cap Sleeve". Describe what's visible, not a guess.
+  "length": "<string>"''',
+        '''- sleeveType: how the sleeves are cut, e.g. "Full", "Half", "Sleeveless", "3-quarter", "Cap Sleeve". Describe what's visible, not a guess.
 - neckline: the collar/neckline shape, e.g. "Round", "V-neck", "Collar", "Boat neck", "Halter Neck", "Turtleneck", "Mandarin Collar".
 - fit: how the garment sits on the body, e.g. "Slim", "Loose", "Regular", "Oversized".
 - pattern: the surface design, e.g. "Solid", "Striped", "Printed", "Checked", "Floral", "Graphic", "Polka Dot".
-- length: how far down the torso it extends, e.g. "Regular", "Crop", "Longline"."""
+- length: how far down the torso it extends, e.g. "Regular", "Crop", "Longline".'''
     ),
-
-    # ---- Bottomwear -> BottomwearMetadata(fit, length, waistRise, closure[]) ----
-    Category.BOTTOMWEAR: _build(
-        schema_lines="""{
-  "fit": "<string>",
+    Category.BOTTOMWEAR: (
+        '''"fit": "<string>",
   "length": "<string>",
   "waistRise": "<string>",
-  "closure": ["<string>", "..."]
-}""",
-        guidance_lines="""- fit: the leg silhouette, e.g. "Skinny", "Straight", "Wide", "Bootcut", "Tapered", "Flared".
+  "closure": ["<string>", "..."]''',
+        '''- fit: the leg silhouette, e.g. "Skinny", "Straight", "Wide", "Bootcut", "Tapered", "Flared".
 - length: how much leg it covers, e.g. "Full", "Capri", "Shorts", "Cropped".
 - waistRise: where the waistband sits, e.g. "High", "Mid", "Low".
-- closure: list every visible fastening mechanism, e.g. "Drawstring", "Elastic", "Zipper", "Buttons", "Hook" — an item can genuinely have more than one (drawstring AND elastic), so include all that apply; use an empty list if none is visible."""
+- closure: list every visible fastening mechanism, e.g. "Drawstring", "Elastic", "Zipper", "Buttons", "Hook" — include all that apply; use an empty list if none is visible.'''
     ),
-
-    # ---- Dresswear -> DresswearMetadata(length, neckline, sleeveType, fit) ----
-    Category.DRESSWEAR: _build(
-        schema_lines="""{
-  "length": "<string>",
+    Category.DRESSWEAR: (
+        '''"length": "<string>",
   "neckline": "<string>",
   "sleeveType": "<string>",
-  "fit": "<string>"
-}""",
-        guidance_lines="""- length: hemline relative to the body, e.g. "Midi", "Mini", "Maxi".
+  "fit": "<string>"''',
+        '''- length: hemline relative to the body, e.g. "Midi", "Mini", "Maxi".
 - neckline: the neckline shape, e.g. "Halter", "Round", "Off-shoulder", "Sweetheart", "V-neck", "One Shoulder".
 - sleeveType: sleeve cut, e.g. "Sleeveless", "Full", "Half", "Cap Sleeve", "Three Quarter".
-- fit: overall silhouette, e.g. "A-line", "Bodycon", "Flowy", "Wrap", "Fit and Flare", "Shift"."""
+- fit: overall silhouette, e.g. "A-line", "Bodycon", "Flowy", "Wrap", "Fit and Flare", "Shift".'''
     ),
-
-    # ---- Drapewear -> DrapewearMetadata(drapeType, blouseIncluded, workType, fabricWeight) ----
-    Category.DRAPEWEAR: _build(
-        schema_lines="""{
-  "drapeType": "<string>",
+    Category.DRAPEWEAR: (
+        '''"drapeType": "<string>",
   "blouseIncluded": <bool>,
   "workType": "<string>",
-  "fabricWeight": "<string>"
-}""",
-        guidance_lines="""- drapeType: the specific draped garment style, e.g. "Saree", "Lehenga", "Half-saree".
+  "fabricWeight": "<string>"''',
+        '''- drapeType: the specific draped garment style, e.g. "Saree", "Lehenga", "Half-saree".
 - blouseIncluded: true only if a separate blouse/top is visibly part of the set in the image.
 - workType: the embellishment or embroidery style, e.g. "Zari", "Plain", "Embroidered", "Printed", "Sequinned".
-- fabricWeight: how heavy the drape looks, e.g. "Heavy" (structured, richly worked) or "Light" (flowy, sheer)."""
+- fabricWeight: how heavy the drape looks, e.g. "Heavy" (structured, richly worked) or "Light" (flowy, sheer).'''
     ),
-
-    # ---- Outerwear -> OuterwearMetadata(closureType, warmthLevel) ----
-    Category.OUTERWEAR: _build(
-        schema_lines="""{
-  "closureType": "<string>",
-  "warmthLevel": "<string>"
-}""",
-        guidance_lines="""- closureType: how the front fastens, e.g. "Zip", "Button", "Open" (no fastening, worn loose).
-- warmthLevel: how insulating it looks based on material and thickness, e.g. "Light", "Medium", "Heavy"."""
+    Category.OUTERWEAR: (
+        '''"closureType": "<string>",
+  "warmthLevel": "<string>"''',
+        '''- closureType: how the front fastens, e.g. "Zip", "Button", "Open" (no fastening, worn loose).
+- warmthLevel: how insulating it looks based on material and thickness, e.g. "Light", "Medium", "Heavy".'''
     ),
-
-    Category.INNERWEAR: "",
-
-    # ---- Footwear -> FootwearMetadata(heelHeight, closureType, soleType) ----
-    Category.FOOTWEAR: _build(
-        schema_lines="""{
-  "heelHeight": "<string>",
+    Category.INNERWEAR: ("",""),
+    Category.FOOTWEAR: (
+        '''"heelHeight": "<string>",
   "closureType": "<string>",
-  "soleType": "<string>"
-}""",
-        guidance_lines="""- heelHeight: e.g. "Flat", "Low", "Medium", "High".
+  "soleType": "<string>"''',
+        '''- heelHeight: e.g. "Flat", "Low", "Medium", "High".
 - closureType: how the shoe stays on the foot, e.g. "Laces", "Velcro", "Slip-on", "Buckle".
-- soleType: the visible sole material, e.g. "Rubber", "Leather", "Foam"."""
+- soleType: the visible sole material, e.g. "Rubber", "Leather", "Foam".'''
     ),
-
-    # ---- Hosiery -> HosieryMetadata(length, thickness) ----
-    Category.HOSIERY: _build(
-        schema_lines="""{
-  "length": "<string>",
-  "thickness": "<string>"
-}""",
-        guidance_lines="""- length: how far up the leg it goes, e.g. "Knee-high", "Ankle", "Thigh-high".
-- thickness: fabric density, e.g. "Sheer", "Regular", "Thermal"."""
+    Category.HOSIERY: (
+        '''"length": "<string>",
+  "thickness": "<string>"''',
+        '''- length: how far up the leg it goes, e.g. "Knee-high", "Ankle", "Thigh-high".
+- thickness: fabric density, e.g. "Sheer", "Regular", "Thermal".'''
     ),
-
-    Category.HEADWEAR: "",
-
-    # ---- Eyewear -> EyewearMetadata(frameShape, lensType) ----
-    Category.EYEWEAR: _build(
-        schema_lines="""{
-  "frameShape": "<string>",
-  "lensType": "<string>"
-}""",
-        guidance_lines="""- frameShape: the frame's silhouette, e.g. "Cat-eye", "Round", "Square", "Aviator", "Rectangle", "Oversized".
-- lensType: what the lenses appear to be for, e.g. "Sunglasses" (visibly tinted/dark), "Prescription" (clear), "Blue-light"."""
+    Category.HEADWEAR: ("", ""),
+    Category.EYEWEAR: (
+        '''"frameShape": "<string>",
+  "lensType": "<string>"''',
+        '''- frameShape: the frame's silhouette, e.g. "Cat-eye", "Round", "Square", "Aviator", "Rectangle", "Oversized".
+- lensType: what the lenses appear to be for, e.g. "Sunglasses" (visibly tinted/dark), "Prescription" (clear), "Blue-light".'''
     ),
-
-    # ---- Earwear -> EarwearMetadata(closure) ----
-    Category.EARWEAR: _build(
-        schema_lines="""{
-  "closure": "<string>"
-}""",
-        guidance_lines="""- closure: how the earring attaches, e.g. "Push-back", "Screw-back", "Hook", "Clip-on"."""
+    Category.EARWEAR: (
+        '''"closure": "<string>"''',
+        '''- closure: how the earring attaches, e.g. "Push-back", "Screw-back", "Hook", "Clip-on".'''
     ),
-
-    # ---- Neckwear -> NeckwearMetadata(length) ----
-    Category.NECKWEAR: _build(
-        schema_lines="""{
-  "length": "<string>"
-}""",
-        guidance_lines="""- length: how the piece sits relative to the neck/chest, e.g. "Choker" (tight to the neck), "Medium", "Long" (falls below the collarbone)."""
+    Category.NECKWEAR: (
+        '''"length": "<string>"''',
+        '''- length: how the piece sits relative to the neck/chest, e.g. "Choker" (tight to the neck), "Medium", "Long" (falls below the collarbone).'''
     ),
-
-    # ---- Wristwear -> WristwearMetadata(strapMaterial) ----
-    Category.WRISTWEAR: _build(
-        schema_lines="""{
-  "strapMaterial": "<string|null>"
-}""",
-        guidance_lines="""- strapMaterial: what the band/strap is made of, e.g. "Leather", "Metal", "Fabric". Use null if the item has no strap at all (e.g. a solid bangle)."""
+    Category.WRISTWEAR: (
+        '''"strapMaterial": "<string|null>"''',
+        '''- strapMaterial: what the band/strap is made of, e.g. "Leather", "Metal", "Fabric". Use null if the item has no strap at all (e.g. a solid bangle).'''
     ),
-
-    # ---- Anklewear -> AnklewearMetadata(hasBells) ----
-    Category.ANKLEWEAR: _build(
-        schema_lines="""{
-  "hasBells": <bool>
-}""",
-        guidance_lines="""- hasBells: true only if small bells/ghungroo are visibly attached to the anklet."""
+    Category.ANKLEWEAR: (
+        '''"hasBells": <bool>''',
+        '''- hasBells: true only if small bells/ghungroo are visibly attached to the anklet.'''
     ),
-
-    # ---- Bags -> BagsMetadata(strapType, compartments) ----
-    Category.BAGS: _build(
-        schema_lines="""{
-  "strapType": "<string>",
-  "compartments": "<string>"
-}""",
-        guidance_lines="""- strapType: how it's meant to be carried, e.g. "Crossbody" (long strap worn diagonally), "Handheld" (no long strap), "Shoulder" (single shoulder-length strap).
-- compartments: whether multiple distinct visible sections/pockets exist, e.g. "Multiple", "Single"."""
+    Category.BAGS: (
+        '''"strapType": "<string>",
+  "compartments": "<string>"''',
+        '''- strapType: how it's meant to be carried, e.g. "Crossbody" (long strap worn diagonally), "Handheld" (no long strap), "Shoulder" (single shoulder-length strap).
+- compartments: whether multiple distinct visible sections/pockets exist, e.g. "Multiple", "Single".'''
     ),
-
-    # ---- Waistwear -> WaistwearMetadata(buckleType, adjustable) ----
-    Category.WAISTWEAR: _build(
-        schema_lines="""{
-  "buckleType": "<string>",
-  "adjustable": <bool>
-}""",
-        guidance_lines="""- buckleType: the fastening mechanism, e.g. "Pin", "Magnetic", "Hook".
-- adjustable: true if the item visibly has multiple holes/notches or another way to change its size."""
+    Category.WAISTWEAR: (
+        '''"buckleType": "<string>",
+  "adjustable": <bool>''',
+        '''- buckleType: the fastening mechanism, e.g. "Pin", "Magnetic", "Hook".
+- adjustable: true if the item visibly has multiple holes/notches or another way to change its size.'''
     ),
 }
 
 
-def get_metadata_prompt(category: Category) -> str:
-    """Return the filled-in Stage-2 prompt for a category, or None if that
-    category has no metadata fields (Innerwear, Headwear)."""
-    template = CATEGORY_METADATA_PROMPTS.get(category)
-    if template is None or template == "":
-        return ""
-    return template.replace("{category}", category)
+_COMBINED_PROMPT_TEMPLATE = """You are an expert fashion and computer vision assistant.
+
+Analyze the clothing/accessory image, already classified as category="{category}". Return ONLY a valid JSON object matching the schema below. No markdown, no ```json``` fences, no explanations — JSON only.
+
+# SCHEMA
+
+{{
+  "name": "<string>",
+  "subType": "<string|null>",
+  "colors": {{
+    "dominant": [
+      {{"name": "<string>", "rgb": [R,G,B], "percentage": <int>}}
+    ],
+    "primary_color_family": "<string>",
+    "secondary_color_family": "<string|null>"
+  }},
+  "material": "<string>",
+  "season": ["<string>", "..."],
+  "occasion": ["<string>", "..."]
+  "metadata":{metadata_schema_block}
+}}
+
+# FIELD GUIDANCE
+
+Every field is free text — write exactly what you see. Not a closed list — describe accurately if an item doesn't match an example.
+
+- name: a short, descriptive, human-readable label — typically color + distinguishing detail + subType, e.g. "Navy Blue Checked Trousers", "Silver-Tone Leather Strap Watch". Keep it to 3-6 words. Don't just repeat subType alone.
+- subType: the specific type of item within the category, in 1-3 words, the way a shopper would name it. Use null only if you genuinely can't tell what the item is.
+- colors.dominant: one entry per visually significant color patch. "name" is a natural color name (e.g. "Navy Blue", "Rust Orange"), not a hex code. "percentage" is your best estimate; the list should sum to roughly 100.
+- colors.primary_color_family: the single broad color family (e.g. "Blue", "Black", "Multicolor", "Neutral").
+- colors.secondary_color_family: a second family if genuinely two-toned/multi-colored; otherwise null.
+- material: the fabric/material as you'd describe it in a product listing. Use "Unknown" if you can't tell.
+- season: which season(s) this item suits, as a short list, based on material weight and cut — not guesswork about the photo's setting.
+- occasion: which occasion(s) this item suits, as a short list — only what you can justify from its style.
+{metadata_guidance_block}
+
+# RULES
+
+1. Every value must be justified by what's actually visible in the image — never invent details or fall back to a generic placeholder.
+2. If a field genuinely can't be determined, use null rather than guessing.
+3. Detect only the single main item in the image.
+4. `season` and `occasion` are arrays — an item can belong to more than one, but don't over-list.
+5. Output must be valid, parseable JSON — no trailing commas, no comments.
+
+Return ONLY the JSON object."""
+
+
+def get_combined_prompt(category: Category) -> str:
+    parts = CATEGORY_METADATA_PARTS.get(category)
+
+    if parts is None:
+        metadata_schema_block = "{}"
+        metadata_guidance_block = ""
+    else:
+        schema_lines, guidance_lines = parts
+        metadata_schema_block = "{\n    " + schema_lines.replace("\n", "\n    ") + "\n  }"
+        metadata_guidance_block = "\n" + guidance_lines
+
+    return _COMBINED_PROMPT_TEMPLATE.format(
+        category=category.value,
+        metadata_schema_block=metadata_schema_block,
+        metadata_guidance_block=metadata_guidance_block,
+    )
 
 
 if __name__ == "__main__":
     print(BASE_ANALYSIS_PROMPT[:200], "...\n")
-    print(get_metadata_prompt(Category.FOOTWEAR))
+    # print(get_metadata_prompt(Category.FOOTWEAR))

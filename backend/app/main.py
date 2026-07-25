@@ -21,6 +21,7 @@ from app.api.suggestions import router as suggestions_router
 from app.services.fashion_clip import _load_fashion_clip_tokenizer, _load_fashion_clip
 from app.services.rembg_service import _load_rembg_model
 from app.services.cloudinary_client import _cloudinary_configured
+from app.services.key_manager import init_on_startup
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI):
         print("RemBG Model Loaded")
     yield
     _cloudinary_configured()
+    init_on_startup()
     # Run shutdown functions
     print("Server shutting down...")
     

@@ -1,5 +1,4 @@
 import base64
-import os
 from typing import Type, TypeVar
 
 import groq
@@ -8,13 +7,59 @@ from pydantic import BaseModel, ValidationError
 from app.models.classification import ClassificationResult
 from app.models.clothing_analysis import ClothingAnalysis
 from app.models.outfit_suggestions import OutfitSuggestions
+import app.services.key_manager as key_manager
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-client = groq.Groq(api_key=GROQ_API_KEY)
+
+def _create_completion(model: str, function_name: str, **kwargs):
+    """
+    Picks a Groq API key that already has >= 2x the function's required
+    tokens free (both per-minute and per-day), reserves that budget against
+    it, and only then makes the call -- no try-it-and-see-if-it-429s step.
+
+    A retry only happens as a safety net if the call still somehow fails
+    (e.g. usage data momentarily out of sync across processes); it is not
+    the primary mechanism for avoiding rate limits.
+    """
+    tried_labels: set[str] = set()
+    last_error: Exception | None = None
+
+    for attempt in range(2):
+        client, key_label, reserved_tokens = key_manager.reserve_client_for_function(
+            function_name, model, exclude_labels=tried_labels
+        )
+        tried_labels.add(key_label)
+
+        try:
+            completion = client.chat.completions.create(model=model, **kwargs)
+        except groq.RateLimitError as e:
+            print(
+                f"[groq_client] Unexpected 429 on key '{key_label}' for model '{model}' "
+                f"despite headroom check -- releasing reservation and trying another key."
+            )
+            key_manager.release_reservation(key_label, model, reserved_tokens)
+            last_error = e
+            continue
+        except Exception:
+            # Any other failure: release the reservation so this key's
+            # budget isn't permanently docked for a request that never
+            # actually consumed tokens, then re-raise.
+            key_manager.release_reservation(key_label, model, reserved_tokens)
+            raise
+
+        key_manager.finalize_usage(key_label, model, function_name, completion.usage, reserved_tokens)
+        print(f"Token Usage ({function_name}) via '{key_label}':", completion.usage)
+        return completion
+
+    raise RuntimeError(
+        f"Could not complete request for model '{model}' "
+        f"(tried keys: {sorted(tried_labels)})."
+    ) from last_error
+
 
 def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult :
-    completion = client.chat.completions.create(
+    completion = _create_completion(
         model="qwen/qwen3.6-27b",
+        function_name="classify_image",
         messages=[
             {
                 "role": "system",
@@ -41,7 +86,6 @@ def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult :
         stop=None,
     )
 
-    print("Token Useage(Classify):", completion.usage)
     print("output: ", completion.choices[0].message.content)
 
     if completion.choices[0].message.content is None:
@@ -62,8 +106,9 @@ def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult :
 T = TypeVar("T", bound=BaseModel)
 
 def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
-    completion = client.chat.completions.create(
+    completion = _create_completion(
         model="qwen/qwen3.6-27b",
+        function_name="analyze_image",
         messages=[
             {
                 "role": "system",
@@ -90,8 +135,6 @@ def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
         stop=None,
     )
 
-    print("Token Useage(Analyze):", completion.usage)
-
     if completion.choices[0].message.content is None:
             raise RuntimeError(
                 "Groq returned no text content for image analyze"
@@ -103,14 +146,16 @@ def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
         
     except ValidationError as e:
         raise RuntimeError(
-            f"Groq's response didn't match ClothingAnalysis."
+            f"Groq's response didn't match {schema.__name__}"
             f"Raw output: {completion.choices[0].message.content}"
+            f'Schema: {schema.model_json_schema()}'
         ) from e
     return data
 
 def get_recommandations(system_prompt: str, user_prompt: str) -> OutfitSuggestions:
-    completion = client.chat.completions.create(
+    completion = _create_completion(
         model="openai/gpt-oss-120b",
+        function_name="get_recommandations",
         messages=[
             {
                 "role": "system",
@@ -135,7 +180,6 @@ def get_recommandations(system_prompt: str, user_prompt: str) -> OutfitSuggestio
         },
         stop=None,
     )
-    print("Token Usage (Analyze):", completion.usage)
 
     if completion.choices[0].message.content is None:
         raise RuntimeError("Model returned no output for outfit suggestions.")

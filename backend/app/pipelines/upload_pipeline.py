@@ -2,7 +2,7 @@
 
 from typing import Type, TypeVar
 
-from app.prompts import BASE_ANALYSIS_PROMPT, get_metadata_prompt
+from app.prompts import get_combined_prompt
 
 
 import asyncio
@@ -11,7 +11,7 @@ from datetime import datetime
 import io
 from pathlib import Path
 from PIL import Image
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError, create_model
 import time
 
 from app.models.classification import ClassificationResult
@@ -115,33 +115,41 @@ class WardrobeItemAnalysis(BaseModel):
 
     confidence: ConfidenceScores | None = None
 
+_COMBINED_SCHEMA_CACHE: dict[Category, Type[BaseModel]] = {}
+
+def get_combined_schema(category: Category) -> Type[BaseModel]:
+    if category in _COMBINED_SCHEMA_CACHE:
+        return _COMBINED_SCHEMA_CACHE[category]
+
+    metadata_cls = get_metadata_class(category)  # may be None for Innerwear/Headwear
+    if metadata_cls is not None:
+        combined = create_model(
+            f"Combined{category.value.replace(' ', '')}Analysis",
+            metadata=(metadata_cls, ...),
+            __base__=WardrobeItemAnalysis,
+        )
+    else:
+        combined = WardrobeItemAnalysis
+
+    _COMBINED_SCHEMA_CACHE[category] = combined
+    return combined
+
 T = TypeVar("T", bound=BaseModel)
 adapter = TypeAdapter(WardrobeItem)
-async def analyze_clothing_image(path: str, category: Category) -> WardrobeItem:
+def analyze_clothing_image(path: str, category: Category) -> WardrobeItem:
     with open(path, 'rb') as f:
         image_bytes = f.read()
 
     t0 = time.time()
 
-    metadata_prompt = get_metadata_prompt(category=category)
-    metadata_schema = get_metadata_class(category) if metadata_prompt != "" else None
+    prompt = get_combined_prompt(category=category)
+    schema = get_combined_schema(category=category)
 
-    if metadata_prompt != "" and metadata_schema:
-        common_data, meta_data = await asyncio.gather(
-            asyncio.to_thread(analyze_image, prompt=BASE_ANALYSIS_PROMPT, image_bytes=image_bytes, schema=WardrobeItemAnalysis),
-            asyncio.to_thread(analyze_image, prompt=metadata_prompt, image_bytes=image_bytes, schema=metadata_schema),
-        )
-        metadata_dict = {"metadata": meta_data.model_dump()}
-    else:
-        common_data = await asyncio.to_thread(
-            analyze_image, prompt=BASE_ANALYSIS_PROMPT, image_bytes=image_bytes, schema=WardrobeItemAnalysis
-        )
-        metadata_dict = {}
+    result = analyze_image(prompt=prompt, image_bytes=image_bytes, schema=schema)
 
     combined = {
-        **common_data.model_dump(),
+        **result.model_dump(),
         "category": category,
-        **metadata_dict,
 
         # Placeholder values
         "image": {
