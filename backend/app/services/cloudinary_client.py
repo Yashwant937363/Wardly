@@ -1,6 +1,8 @@
+import asyncio
 import os
 import cloudinary
 import cloudinary.uploader
+from fastapi import UploadFile
 
 
 def _cloudinary_configured() -> None:
@@ -9,6 +11,7 @@ def _cloudinary_configured() -> None:
         api_key=os.environ["CLOUDINARY_API_KEY"],
         api_secret=os.environ["CLOUDINARY_API_SECRET"],
         secure=True,
+        
     )
 
 def get_cloudinary_folder_path(owner_id: str, upload_id: str) -> str:
@@ -19,6 +22,22 @@ def upload_to_cloudinary(file_path: str, folder: str) -> str:
  
     result = cloudinary.uploader.upload(file_path, folder=folder)
     return result["secure_url"]
+
+
+async def upload_image_to_cloudinary(
+    temp_path: str,
+    folder: str,
+):
+    """
+    Upload a local image to Cloudinary without blocking
+    the FastAPI event loop.
+    """
+
+    return await asyncio.to_thread(
+        upload_to_cloudinary,
+        temp_path,
+        folder,
+    )
  
  
 def build_thumbnail_url(original_url: str, width: int = 300) -> str:

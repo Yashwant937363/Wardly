@@ -30,68 +30,24 @@ Design notes (mirrors the TS file's reasoning):
    a single str — matches the TS array fields exactly.
 """
 
-from enum import Enum
+
 from typing import Annotated, Literal, Type, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.enums.category import Category
+from app.models.wardrobe_item.colors import ColorInfo, Colors
+from app.models.wardrobe_item.confidence_score import ConfidenceScores
+from app.models.wardrobe_item.image_info import ImageInfo
+
 # ---------- Shared Types ----------
 
 
-class Category(str, Enum):
-    TOPWEAR = "Topwear"
-    BOTTOMWEAR = "Bottomwear"
-    DRESSWEAR = "Dresswear"
-    DRAPEWEAR = "Drapewear"
-    OUTERWEAR = "Outerwear"
-    INNERWEAR = "Innerwear"
-    FOOTWEAR = "Footwear"
-    HOSIERY = "Hosiery"
-    HEADWEAR = "Headwear"
-    EYEWEAR = "Eyewear"
-    EARWEAR = "Earwear"
-    NECKWEAR = "Neckwear"
-    WRISTWEAR = "Wristwear"
-    ANKLEWEAR = "Anklewear"
-    BAGS = "Bags"
-    WAISTWEAR = "Waistwear"
 
 
-class ColorInfo(BaseModel):
-    name: str  # "Navy Blue" | "Maroon" | "Off-white"
-    rgb: tuple[int, int, int]  # (28, 45, 92)
-    percentage: int  # 0-100, how much of the item this color covers
 
 
-class Colors(BaseModel):
-    dominant: list[ColorInfo]
-    primary_color_family: str  # "Blue" | "Red" | "Neutral" | "Black"
-    secondary_color_family: str | None = None
 
-
-class ImageInfo(BaseModel):
-    original_url: str
-    thumbnail_url: str
-    segmented_url: str | None = None
-
-
-class ConfidenceScores(BaseModel):
-    """
-    Loose by design: named fields for the common ones, but extra="allow"
-    lets category-specific confidence scores (heelHeight, frameShape,
-    buckleType, ...) pass through without needing a new field defined
-    for every possible attribute — mirrors the TS index signature
-    `[key: string]: number | undefined`.
-    """
-
-    model_config = ConfigDict(extra="allow")
-
-    overall: float | None = None
-    category: float | None = None
-    color: float | None = None
-    fabric: float | None = None
-    pattern: float | None = None
-    fit: float | None = None
 
 
 # ---------- Shared Base (every item has these) ----------
@@ -114,91 +70,8 @@ class WardrobeItemBase(BaseModel):
 
 
 # ---------- Category-Specific Metadata ----------
-# Only fields genuinely unique to that category live here.
-
-
-class TopwearMetadata(BaseModel):
-    sleeveType: str  # "Full" | "Half" | "Sleeveless" | "3-quarter"
-    neckline: str  # "Round" | "V-neck" | "Collar" | "Boat neck"
-    fit: str  # "Slim" | "Loose" | "Regular"
-    pattern: str  # "Striped" | "Solid" | "Printed" | "Checked"
-    length: str  # "Regular" | "Crop" | "Longline"
-
-
-class BottomwearMetadata(BaseModel):
-    fit: str  # "Skinny" | "Straight" | "Wide" | "Bootcut"
-    length: str  # "Full" | "Capri" | "Shorts" | "Cropped"
-    waistRise: str  # "High" | "Mid" | "Low"
-    closure: list[str] = []  # ["Drawstring", "Elastic"] — can co-occur
-
-
-class DresswearMetadata(BaseModel):
-    length: str  # "Midi" | "Mini" | "Maxi"
-    neckline: str  # "Halter" | "Round" | "Off-shoulder"
-    sleeveType: str  # "Sleeveless" | "Full" | "Half"
-    fit: str  # "A-line" | "Bodycon" | "Flowy"
-
-
-class DrapewearMetadata(BaseModel):
-    drapeType: str  # "Saree" | "Lehenga" | "Half-saree"
-    blouseIncluded: bool
-    workType: str  # "Zari" | "Plain" | "Embroidered" | "Printed"
-    fabricWeight: str  # "Heavy" | "Light"
-
-
-class OuterwearMetadata(BaseModel):
-    closureType: str  # "Zip" | "Button" | "Open"
-    warmthLevel: str  # "Medium" | "Light" | "Heavy"
-
-
-class InnerwearMetadata(BaseModel):
-    pass  # no extra fields
-
-
-class FootwearMetadata(BaseModel):
-    heelHeight: str  # "Flat" | "Low" | "Medium" | "High"
-    closureType: str  # "Laces" | "Velcro" | "Slip-on" | "Buckle"
-    soleType: str  # "Rubber" | "Leather" | "Foam"
-
-
-class HosieryMetadata(BaseModel):
-    length: str  # "Knee-high" | "Ankle" | "Thigh-high"
-    thickness: str  # "Sheer" | "Regular" | "Thermal"
-
-
-class HeadwearMetadata(BaseModel):
-    pass  # no extra fields yet beyond subType/common
-
-
-class EyewearMetadata(BaseModel):
-    frameShape: str  # "Cat-eye" | "Round" | "Square" | "Aviator"
-    lensType: str  # "Sunglasses" | "Prescription" | "Blue-light"
-
-
-class EarwearMetadata(BaseModel):
-    closure: str  # "Push-back" | "Screw-back" | "Hook"
-
-
-class NeckwearMetadata(BaseModel):
-    length: str  # "Choker" | "Medium" | "Long"
-
-
-class WristwearMetadata(BaseModel):
-    strapMaterial: str | None = None  # "Leather" | "Metal" | "Fabric" (watches only)
-
-
-class AnklewearMetadata(BaseModel):
-    hasBells: bool
-
-
-class BagsMetadata(BaseModel):
-    strapType: str  # "Crossbody" | "Handheld" | "Shoulder"
-    compartments: str  # "Multiple" | "Single"
-
-
-class WaistwearMetadata(BaseModel):
-    buckleType: str  # "Pin" | "Magnetic" | "Hook"
-    adjustable: bool
+# Moved to app.models.item_meta
+from app.models.item_meta import *
 
 
 
@@ -376,6 +249,31 @@ class WardrobeItemAdapter(BaseModel):
     """
 
     root: WardrobeItem
+
+
+from beanie import Document
+from typing import Any
+
+class WardrobeItemDocument(Document):
+    owner_id: str
+    name: str
+    category: str
+    subType: str | None = None
+    colors: Colors
+    material: str
+    season: list[str] = []
+    occasion: list[str] = []
+    image: ImageInfo
+    confidence: ConfidenceScores | None = None
+    embedding: list[float] = []
+    metadata: dict[str, Any] = {}
+
+    class Settings:
+        name = "wardrobe_items"
+        indexes = [
+            "owner_id",
+            "category",
+        ]
 
 
 # =========================================

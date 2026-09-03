@@ -2,6 +2,7 @@
 
 from typing import Type, TypeVar
 
+from app.models.wardrobe_item.image_info import ImageInfo
 from app.prompts import get_combined_prompt
 
 
@@ -17,12 +18,11 @@ import time
 from app.models.classification import ClassificationResult
 from app.models.classification import ClassificationResult, GarmentCategory, ImageType
 from app.models.clothing_analysis import ClothingAnalysis
-from app.models.wardrobe_schema import Category, Colors, ConfidenceScores, ImageInfo, WardrobeItem, WardrobeItemBase, get_metadata_class
+from app.models.wardrobe_schema import Category, Colors, ConfidenceScores, WardrobeItem, WardrobeItemBase, get_metadata_class
 from app.services.groq_client import analyze_image, classify_image
 from app.services.rembg_service import extract_with_rembg
 from app.services.segformer import extract_with_cloth_parser
 from app.services.cloudinary_client import build_thumbnail_url, upload_to_cloudinary, get_cloudinary_folder_path
-from app.services.mongo_client import save_wardrobe_item
 from app.services.fashion_clip import generate_embedding
 
 
@@ -31,7 +31,7 @@ from app.exceptions import  UnusableImageError
 
 
 
-def classify_image_type(image_path: str) -> ClassificationResult:
+async def classify_image_type(image_path: str) -> ClassificationResult:
     """
     Ask Gemini whether the image is a garment-only product shot, a mannequin
     shot, a photo of a person wearing the garment, or unusable.
@@ -56,7 +56,7 @@ def classify_image_type(image_path: str) -> ClassificationResult:
     {
     "image_type": "<product_flat|product_mannequin|on_model|unusable>",
     "wear_category": "<Topwear|Bottomwear|Dresswear|Drapewear|Outerwear|Innerwear|Footwear|Hosiery|Headwear|Eyewear|Earwear|Neckwear|Wristwear|Anklewear|Bags|Waistwear>",
-    "category": "<shirt|tshirt|top|blouse|sweater|hoodie|pants|jeans|shorts|skirt|dress|belt|scarf|shoes|other>",
+    "category": "<shirt|tshirt|top|blouse|sweater|hoodie|blazer|pants|jeans|shorts|skirt|dress|belt|scarf|shoes|other>",
     "reason": "<short explanation, under 25 words>"
     }
 
@@ -97,7 +97,7 @@ def classify_image_type(image_path: str) -> ClassificationResult:
 
     Return ONLY the JSON object.
     """
-    data = classify_image(prompt=prompt, image_bytes=image_bytes)
+    data = await classify_image(prompt=prompt, image_bytes=image_bytes)
     
     print(f"classify: {time.time() - t0:.2f}s")
     return data
@@ -136,7 +136,7 @@ def get_combined_schema(category: Category) -> Type[BaseModel]:
 
 T = TypeVar("T", bound=BaseModel)
 adapter = TypeAdapter(WardrobeItem)
-def analyze_clothing_image(path: str, category: Category) -> WardrobeItem:
+async def analyze_clothing_image(path: str, category: Category) -> WardrobeItem:
     with open(path, 'rb') as f:
         image_bytes = f.read()
 
@@ -145,7 +145,7 @@ def analyze_clothing_image(path: str, category: Category) -> WardrobeItem:
     prompt = get_combined_prompt(category=category)
     schema = get_combined_schema(category=category)
 
-    result = analyze_image(prompt=prompt, image_bytes=image_bytes, schema=schema)
+    result = await analyze_image(prompt=prompt, image_bytes=image_bytes, schema=schema)
 
     combined = {
         **result.model_dump(),
@@ -216,7 +216,7 @@ async def process_wardrobe_image(
     mask_path = str(workdir / "mask.png")
     
     classification, original_url = await asyncio.gather(
-        asyncio.to_thread(classify_image_type, image_path),
+        classify_image_type(image_path),
         asyncio.to_thread(upload_to_cloudinary, image_path,folder=folder)
     )
  

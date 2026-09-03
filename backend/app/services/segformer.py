@@ -8,12 +8,13 @@ from app.exceptions import UnsupportedCategoryError, UnusableImageError
 
 CATEGORY_TO_SEGFORMER_LABEL: dict[str, list[str]] = {
     "shirt": ["Upper-clothes"],
-    "tshirt": ["Upper-clothes"],
+    "tshirt": ["Upper-clothes", ],
     "t-shirt": ["Upper-clothes"],
     "top": ["Upper-clothes"],
     "blouse": ["Upper-clothes"],
     "sweater": ["Upper-clothes"],
     "hoodie": ["Upper-clothes"],
+    "blazer": ["Upper-clothes"],
     "pants": ["Pants"],
     "jeans": ["Pants"],
     "trousers": ["Pants"],

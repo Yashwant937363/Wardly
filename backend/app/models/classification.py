@@ -20,6 +20,7 @@ class GarmentCategory(str, Enum):
     BELT = "belt"
     SCARF = "scarf"
     SHOES = "shoes"
+    BLAZER = "blazer"
     OTHER = "other"
 
 class ImageType(str, Enum):

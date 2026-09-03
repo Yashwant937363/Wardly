@@ -1,64 +1,42 @@
 {
-  "item_id": "shirt_001",
+  "_id": {
+    "$oid": "6a64ffdcd209302892276ee6"
+  },
   "owner_id": "user_123",
-
-  "vision_metadata": {
-    "image": {
-      "original_url": "",
-      "thumbnail_url": "",
-      "segmented_url": ""
-    },
-
-    "segmentation": {
-      "mask_url": "",
-      "bounding_box": [0, 0, 512, 512]
-    },
-
-    "colors": {
-      "dominant": [
-        {
-          "name": "Navy Blue",
-          "rgb": [28, 45, 92],
-          "hsv": [223, 70, 36],
-          "hex": "#1C2D5C",
-          "percentage": 82
-        },
-        {
-          "name": "White",
-          "rgb": [245, 245, 245],
-          "percentage": 18
-        }
-      ],
-
-      "primary_color_family": "Blue",
-      "secondary_color_family": "Neutral"
-    },
-
-    "detected_attributes": {
-      "category": "Shirt",
-      "subcategory": "Oxford Shirt",
-      "fit": "Slim Fit",
-      "sleeve_length": "Full Sleeve",
-      "collar": "Button Down",
-      "pattern": "Solid",
-      "fabric": "Cotton",
-      "texture": "Smooth",
-      "closure": "Buttons",
-      "neckline": null,
-      "logo_present": false,
-      "graphic_present": false,
-      "hood": false,
-      "pockets": 1
-    },
-
-    "embedding": [-0.24, 0.51],
-
-    "confidence": {
-      "category": 0.99,
-      "color": 0.98,
-      "fabric": 0.83,
-      "pattern": 0.96,
-      "fit": 0.91
-    }
+  "name": "Silver Dial Brown Leather Watch",
+  "subType": "Analog Watch",
+  "colors": {
+    "dominant": [
+      {
+        "name": "Silver",
+        "rgb": [220, 220, 220],
+        "percentage": 60
+      },
+      {
+        "name": "Brown",
+        "rgb": [101, 67, 33],
+        "percentage": 40
+      }
+    ],
+    "primary_color_family": "Neutral",
+    "secondary_color_family": "Brown"
+  },
+  "material": "Metal and Leather",
+  "season": ["Spring", "Summer", "Autumn", "Winter"],
+  "occasion": ["Casual", "Formal", "Business"],
+  "image": {
+    "original_url": "https://res.cloudinary.com/dppvlsjq1/image/upload/v1785003986/wardrobe/user_123/238cde69/euujt1y8xhvnddcx3luv.jpg",
+    "thumbnail_url": "https://res.cloudinary.com/dppvlsjq1/image/upload/w_300,c_fit,q_auto,f_auto/v1785003986/wardrobe/user_123/238cde69/euujt1y8xhvnddcx3luv.jpg",
+    "segmented_url": "https://res.cloudinary.com/dppvlsjq1/image/upload/v1785003993/wardrobe/user_123/238cde69/pozc8g9pbity6vmg1nuk.png"
+  },
+  "confidence": null,
+  "embedding": [
+    -0.08297738432884216, -0.034295618534088135, -0.053088270127773285,
+    0.012050203047692776, -0.003043840639293194, -0.05446366220712662,
+    -0.009920421056449413, -0.030203446745872498, 0.0529472641646862
+  ],
+  "category": "Wristwear",
+  "metadata": {
+    "strapMaterial": "Leather"
   }
 }

@@ -16,8 +16,6 @@ class OutfitQueryRequest(BaseModel):
 @router.post("/", response_model=OutfitSuggestions)
 async def outfit_suggestions(payload: OutfitQueryRequest):
     query = payload.query.strip()
-    print("Query: ",query)
-    print("Owner Id: ", payload.owner_id)
     if not query:
         raise HTTPException(status_code=400, detail="Query can't be empty.")
 
@@ -25,9 +23,7 @@ async def outfit_suggestions(payload: OutfitQueryRequest):
         # get_outfit_suggestions is blocking (FashionCLIP inference, a Mongo
         # vector search, and a Gemini call), so it runs off the event loop
         # the same way the upload pipeline does above.
-        suggestions = await asyncio.to_thread(
-            get_outfit_suggestions, query, payload.owner_id
-        )
+        suggestions = await get_outfit_suggestions(query, payload.owner_id)
     except ValueError as e:
         # get_outfit_suggestions raises ValueError both when the closet is
         # empty and when Gemini hallucinates an item_id outside the

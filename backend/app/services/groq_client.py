@@ -10,21 +10,17 @@ from app.models.outfit_suggestions import OutfitSuggestions
 import app.services.key_manager as key_manager
 
 
-def _create_completion(model: str, function_name: str, **kwargs):
+async def _create_completion(model: str, function_name: str, **kwargs):
     """
     Picks a Groq API key that already has >= 2x the function's required
     tokens free (both per-minute and per-day), reserves that budget against
     it, and only then makes the call -- no try-it-and-see-if-it-429s step.
-
-    A retry only happens as a safety net if the call still somehow fails
-    (e.g. usage data momentarily out of sync across processes); it is not
-    the primary mechanism for avoiding rate limits.
     """
     tried_labels: set[str] = set()
     last_error: Exception | None = None
 
     for attempt in range(2):
-        client, key_label, reserved_tokens = key_manager.reserve_client_for_function(
+        client, key_label, reserved_tokens = await key_manager.reserve_client_for_function(
             function_name, model, exclude_labels=tried_labels
         )
         tried_labels.add(key_label)
@@ -36,17 +32,14 @@ def _create_completion(model: str, function_name: str, **kwargs):
                 f"[groq_client] Unexpected 429 on key '{key_label}' for model '{model}' "
                 f"despite headroom check -- releasing reservation and trying another key."
             )
-            key_manager.release_reservation(key_label, model, reserved_tokens)
+            await key_manager.release_reservation(key_label, model, reserved_tokens)
             last_error = e
             continue
         except Exception:
-            # Any other failure: release the reservation so this key's
-            # budget isn't permanently docked for a request that never
-            # actually consumed tokens, then re-raise.
-            key_manager.release_reservation(key_label, model, reserved_tokens)
+            await key_manager.release_reservation(key_label, model, reserved_tokens)
             raise
 
-        key_manager.finalize_usage(key_label, model, function_name, completion.usage, reserved_tokens)
+        await key_manager.finalize_usage(key_label, model, function_name, completion.usage, reserved_tokens)
         print(f"Token Usage ({function_name}) via '{key_label}':", completion.usage)
         return completion
 
@@ -56,8 +49,8 @@ def _create_completion(model: str, function_name: str, **kwargs):
     ) from last_error
 
 
-def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult :
-    completion = _create_completion(
+async def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult:
+    completion = await _create_completion(
         model="qwen/qwen3.6-27b",
         function_name="classify_image",
         messages=[
@@ -105,8 +98,8 @@ def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult :
 
 T = TypeVar("T", bound=BaseModel)
 
-def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
-    completion = _create_completion(
+async def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
+    completion = await _create_completion(
         model="qwen/qwen3.6-27b",
         function_name="analyze_image",
         messages=[
@@ -136,10 +129,10 @@ def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
     )
 
     if completion.choices[0].message.content is None:
-            raise RuntimeError(
-                "Groq returned no text content for image analyze"
-                "(possibly blocked by a safety filter)."
-            )
+        raise RuntimeError(
+            "Groq returned no text content for image analyze"
+            "(possibly blocked by a safety filter)."
+        )
     
     try:
         data = schema.model_validate_json(completion.choices[0].message.content)
@@ -152,8 +145,9 @@ def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
         ) from e
     return data
 
-def get_recommandations(system_prompt: str, user_prompt: str) -> OutfitSuggestions:
-    completion = _create_completion(
+
+async def get_recommandations(system_prompt: str, user_prompt: str) -> OutfitSuggestions:
+    completion = await _create_completion(
         model="openai/gpt-oss-120b",
         function_name="get_recommandations",
         messages=[
