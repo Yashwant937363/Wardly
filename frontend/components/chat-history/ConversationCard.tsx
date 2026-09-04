@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { MessageSquare, Calendar, ArrowRight } from "lucide-react";
 import { ConversationItem } from "@/src/types/chat";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -7,12 +8,10 @@ import { Button } from "@/components/ui/button";
 
 interface ConversationCardProps {
   conversation: ConversationItem;
-  onSelect: (conversation: ConversationItem) => void;
 }
 
 export default function ConversationCard({
   conversation,
-  onSelect,
 }: ConversationCardProps) {
   const formattedDate = conversation.created_at
     ? new Date(conversation.created_at).toLocaleDateString("en-US", {
@@ -32,9 +31,11 @@ export default function ConversationCard({
             <MessageSquare className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <CardTitle className="text-base font-semibold font-heading truncate group-hover:text-primary transition-colors">
-              {conversation.title || "Untitled Conversation"}
-            </CardTitle>
+            <Link href={`/chat/${conversation._id}`}>
+              <CardTitle className="text-base font-semibold font-heading truncate group-hover:text-primary transition-colors cursor-pointer hover:underline">
+                {conversation.title || "Untitled Conversation"}
+              </CardTitle>
+            </Link>
             <CardDescription className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
               <Calendar className="w-3.5 h-3.5" />
               <span>{formattedDate}</span>
@@ -47,15 +48,16 @@ export default function ConversationCard({
         <span className="text-xs text-muted-foreground font-mono">
           ID: {conversation._id.substring(0, 8)}...
         </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onSelect(conversation)}
-          className="gap-1.5 text-xs font-medium hover:text-primary cursor-pointer group/btn"
-        >
-          <span>View Session</span>
-          <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
-        </Button>
+        <Link href={`/chat/${conversation._id}`}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 text-xs font-medium hover:text-primary cursor-pointer group/btn"
+          >
+            <span>View Session</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
+          </Button>
+        </Link>
       </CardFooter>
     </Card>
   );

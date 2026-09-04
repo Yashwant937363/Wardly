@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import themeSlice from "@/src/lib/slices/themeSlice";
 import notificationSlice from "@/src/lib/slices/notificationSlice";
 import userSlice from "@/src/lib/slices/userSlice";
+import chatSlice from "@/src/lib/slices/chatSlice";
 
 export const makeStore = () => {
   return configureStore({
@@ -9,6 +10,7 @@ export const makeStore = () => {
       theme: themeSlice,
       notification: notificationSlice,
       user: userSlice,
+      chat: chatSlice,
     },
   });
 };

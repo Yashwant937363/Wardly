@@ -21,7 +21,6 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import ConversationCard from "./ConversationCard";
-import ConversationDetailModal from "./ConversationDetailModal";
 
 interface ChatHistoryClientViewProps {
   initialConversations: ConversationItem[];
@@ -32,8 +31,6 @@ export default function ChatHistoryClientView({
 }: ChatHistoryClientViewProps) {
   const [conversations] = useState<ConversationItem[]>(initialConversations);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedConversation, setSelectedConversation] =
-    useState<ConversationItem | null>(null);
 
   const filteredConversations = useMemo(() => {
     if (!searchQuery.trim()) return conversations;
@@ -146,22 +143,11 @@ export default function ChatHistoryClientView({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredConversations.map((conv) => (
-              <ConversationCard
-                key={conv._id}
-                conversation={conv}
-                onSelect={(selected) => setSelectedConversation(selected)}
-              />
+              <ConversationCard key={conv._id} conversation={conv} />
             ))}
           </div>
         )}
       </main>
-
-      {/* Modal for viewing conversation message history */}
-      <ConversationDetailModal
-        conversation={selectedConversation}
-        isOpen={Boolean(selectedConversation)}
-        onClose={() => setSelectedConversation(null)}
-      />
     </div>
   );
 }

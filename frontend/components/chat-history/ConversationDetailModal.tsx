@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { X, MessageSquare, Bot, User, Calendar, Loader2 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { ConversationItem, ChatMessage } from "@/src/types/chat";
 import { getConversationMessages } from "@/src/lib/api/chat";
 import { useSession } from "next-auth/react";
@@ -171,9 +173,17 @@ export default function ConversationDetailModal({
                           : "bg-muted/80 text-foreground border border-border/60 rounded-tl-xs"
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words">
-                        {msg.content}
-                      </p>
+                      {msg.content && (
+                        isUser ? (
+                          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                        ) : (
+                          <div className="prose prose-sm dark:prose-invert max-w-none text-foreground leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:font-mono [&_code]:text-xs">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {msg.content}
+                            </ReactMarkdown>
+                          </div>
+                        )
+                      )}
                     </div>
 
                     <span className="text-[10px] text-muted-foreground mt-1 px-1">

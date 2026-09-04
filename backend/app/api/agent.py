@@ -148,7 +148,7 @@ async def get_conversation(
 
     return conversations[0]
 
-@router.get("/conversations/")
+@router.get("/conversations")
 async def get_conversations(
     user: User = Depends(get_current_user),
 ) -> list[Conversation]:
