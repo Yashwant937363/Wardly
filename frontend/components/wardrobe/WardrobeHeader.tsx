@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "../ui/button";
-import { ArrowLeft, Clock, Layers } from "lucide-react";
+import { ArrowLeft, Clock, History, Layers } from "lucide-react";
 import { Badge } from "../ui/badge";
 
 interface WardrobeHeaderProps {
@@ -38,8 +38,19 @@ export default function WardrobeHeader({
         </div>
       </div>
 
-      {onOpenPending && pendingCount > 0 && (
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+        <Link href="/chat/history">
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full gap-2 text-xs cursor-pointer hover:bg-accent transition-all"
+          >
+            <History className="w-4 h-4 text-primary" />
+            <span>Chat History</span>
+          </Button>
+        </Link>
+
+        {onOpenPending && pendingCount > 0 && (
           <Button
             variant="outline"
             size="sm"
@@ -52,8 +63,9 @@ export default function WardrobeHeader({
               {pendingCount}
             </Badge>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   );
 }
+

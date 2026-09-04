@@ -8,7 +8,7 @@ const FAB_OPTIONS = [
   {
     title: "Recent Chat History",
     description: "Past styling conversations",
-    href: "/history",
+    href: "/chat/history",
     icon: History,
   },
   {

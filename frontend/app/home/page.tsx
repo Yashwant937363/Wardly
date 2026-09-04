@@ -106,26 +106,7 @@ export default function HomePage() {
           {/* Action Row inside Input Container */}
           <div className="flex items-center justify-between pt-2 border-t border-border/40">
             {/* Left Action Buttons */}
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-foreground rounded-full"
-                title="Attach item or photo"
-              >
-                <ImageIcon className="w-4 h-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-foreground rounded-full"
-                title="Voice input"
-              >
-                <Mic className="w-4 h-4" />
-              </Button>
-            </div>
+            <div className="flex items-center gap-1"></div>
 
             {/* Submit Button */}
             <Button

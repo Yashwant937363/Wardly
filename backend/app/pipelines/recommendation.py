@@ -20,7 +20,7 @@ plus a filter field on owner_id) described earlier in this build.
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-from typing import Any
+from typing import Any, cast
 
 from bson import ObjectId
 from pydantic import BaseModel
@@ -71,8 +71,15 @@ async def _vector_search_one_category(
             }
         },
     ]
-    cursor = await WardrobeItemDocument.get_pymongo_collection().aggregate(pipeline)
-    return await cursor.to_list(length=None)
+    collection = WardrobeItemDocument.get_pymongo_collection()
+    # Beanie's type hints incorrectly infer `aggregate()` as returning a coroutine,
+    # while at runtime it returns an AsyncCommandCursor. Cast to Any to prevent
+    # Pylance from incorrectly flagging the valid `.to_list()` call below.
+    cursor = cast(Any, collection.aggregate(pipeline))
+
+    results = await cursor.to_list(length=None)
+
+    return results
 
 async def shortlist_items(
     query_embedding: list[float], owner_id: str, per_category_limit: int = 3
