@@ -53,6 +53,16 @@ async def init_db() -> None:
     )
     print(f"[mongo_client] Beanie initialized with database: {db.name}")
 
+async def close_db() -> None:
+    """Close the MongoDB connection."""
+    global motor_client
+
+    if motor_client is not None:
+        motor_client.close()
+        motor_client = None
+
+    print("[mongo_client] MongoDB connection closed.")
+
 def _mongo_safe(value: Any) -> Any:
     """
     Recursively convert bson.ObjectId into JSON-safe types before

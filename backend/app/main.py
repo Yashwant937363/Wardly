@@ -5,7 +5,6 @@ Run with:
     uv run --env-file .env uvicorn main:app --reload
 """
 
-import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,9 +17,10 @@ from app.api.auth import router as auth_router
 from app.api.agent import router as agent_router
 
 from app.middlewares.redis_middleware import redis_middleware
-from app.services.mongo_client import init_db, _mongo_safe
+from app.services.mongo_client import close_db, init_db, _mongo_safe
 from app.models.wardrobe_schema import WardrobeItemDocument
 from app.services.fashion_clip import _load_fashion_clip_tokenizer, _load_fashion_clip
+from app.services.redis_client import close_redis
 from app.services.rembg_service import _load_rembg_model
 from app.services.cloudinary_client import _cloudinary_configured
 from app.services.key_manager import init_on_startup
@@ -41,6 +41,8 @@ async def lifespan(app: FastAPI):
     _cloudinary_configured()
     await init_on_startup()
     yield
+    await close_redis()
+    await close_db()
     print("Server shutting down...")
 
 

@@ -9,6 +9,8 @@ if not REDIS_URL:
 redis_client = redis.from_url(
     REDIS_URL,
     decode_responses=True,
+    socket_connect_timeout=5,
+    socket_timeout=None,
 )
 
 async def check_redis_connection() -> bool:
@@ -17,3 +19,6 @@ async def check_redis_connection() -> bool:
         return True
     except redis.RedisError:
         return False
+
+async def close_redis():
+    await redis_client.aclose()

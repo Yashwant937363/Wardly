@@ -5,7 +5,6 @@ import groq
 from pydantic import BaseModel, ValidationError
 
 from app.models.classification import ClassificationResult
-from app.models.clothing_analysis import ClothingAnalysis
 from app.models.outfit_suggestions import OutfitSuggestions
 import app.services.key_manager as key_manager
 
@@ -51,7 +50,7 @@ async def _create_completion(model: str, function_name: str, **kwargs):
 
 async def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResult:
     completion = await _create_completion(
-        model="qwen/qwen3.6-27b",
+        model="qwen/qwen3.8-27b",
         function_name="classify_image",
         messages=[
             {
@@ -83,7 +82,7 @@ async def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResul
 
     if completion.choices[0].message.content is None:
         raise RuntimeError(
-            "Gemini returned no text content for image classification "
+            "Model returned no text content for image classification "
             "(possibly blocked by a safety filter)."
         )
 
@@ -91,7 +90,7 @@ async def classify_image(prompt: str, image_bytes: bytes) -> ClassificationResul
         data = ClassificationResult.model_validate_json(completion.choices[0].message.content)
     except ValidationError as e:
         raise RuntimeError(
-            f"Gemini's response didn't match ClothingAnalysis. "
+            f"Model's response didn't match {ClassificationResult.__name__}. "
             f"Raw output: {completion.choices[0].message.content}"
         ) from e
     return data
@@ -100,7 +99,7 @@ T = TypeVar("T", bound=BaseModel)
 
 async def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
     completion = await _create_completion(
-        model="qwen/qwen3.6-27b",
+        model="qwen/qwen3.8-27b",
         function_name="analyze_image",
         messages=[
             {
@@ -130,8 +129,8 @@ async def analyze_image(prompt: str, image_bytes: bytes, schema: Type[T]) -> T:
 
     if completion.choices[0].message.content is None:
         raise RuntimeError(
-            "Groq returned no text content for image analyze"
-            "(possibly blocked by a safety filter)."
+            f"Groq returned no text content for image analyze"
+            f"(possibly blocked by a safety filter)."
         )
     
     try:

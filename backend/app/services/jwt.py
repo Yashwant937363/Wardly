@@ -4,7 +4,6 @@ from typing import Any
 from jose import jwt
 from pydantic import BaseModel
 
-from app.models.user import User
 from app.util.validate import validate_data
 
 SECRET_KEY = "your-super-secret-key"  # Move this to .env

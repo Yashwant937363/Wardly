@@ -40,14 +40,6 @@ from app.models.wardrobe_item.colors import ColorInfo, Colors
 from app.models.wardrobe_item.confidence_score import ConfidenceScores
 from app.models.wardrobe_item.image_info import ImageInfo
 
-# ---------- Shared Types ----------
-
-
-
-
-
-
-
 
 
 # ---------- Shared Base (every item has these) ----------
@@ -237,18 +229,6 @@ WardrobeItem = Annotated[
     ],
     Field(discriminator="category"),
 ]
-
-
-class WardrobeItemAdapter(BaseModel):
-    """
-    Wrap WardrobeItem so it can be validated directly, e.g.:
-        item = WardrobeItemAdapter.model_validate(some_dict).root
-    Needed because a bare Annotated[Union[...], Field(discriminator=...)]
-    isn't itself a BaseModel you can call .model_validate() on directly
-    in every Pydantic v2 usage pattern.
-    """
-
-    root: WardrobeItem
 
 
 from beanie import Document

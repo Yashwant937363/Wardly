@@ -17,13 +17,9 @@ field on vision_metadata.embedding, numDimensions=512, similarity=cosine,
 plus a filter field on owner_id) described earlier in this build.
 """
 
-from concurrent.futures import ThreadPoolExecutor
-import json
-import os
 from typing import Any, cast
 
 from bson import ObjectId
-from pydantic import BaseModel
 
 from app.models.outfit_suggestions import OutfitSuggestions
 from app.services.fashion_clip import embed_query

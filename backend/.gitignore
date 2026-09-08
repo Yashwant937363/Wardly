@@ -13,6 +13,7 @@ venv/
 
 # Environment file
 .env
+.env.test
 
 # Python cache
 .pytest_cache/

@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from bson import ObjectId
+from pydantic import BaseModel, EmailStr
+
 
 class Style(str, Enum):
     CASUAL = "casual"
@@ -57,18 +57,3 @@ class User(Document):
             "email",
             [("provider", 1), ("provider_user_id", 1)],
         ]
-
-class UploadUser(BaseModel):
-    """use this model on signup"""
-    email: EmailStr
-    username: str
-    avatar_url: str | None = None
-    gender: Gender | None = None
-    style_preferences: StylePreferences = StylePreferences()
-    provider: AuthProvider
-    provider_user_id: str
-    role: UserRole = UserRole.USER
-    plan: Plan = Plan.FREE
-    created_at: datetime
-    updated_at: datetime
-

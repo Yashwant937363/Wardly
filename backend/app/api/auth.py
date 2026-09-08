@@ -1,18 +1,15 @@
-
-import asyncio
-from datetime import datetime, timedelta, timezone
 import os
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
 from app.db.user import get_or_create_user
-from app.models.user import Plan, UploadUser, User, UserRole
-from app.services import key_manager, mongo_client
+from app.models.user import User
+
 from google.oauth2 import id_token
 from google.auth.transport import requests
 from app.services.jwt import create_access_token, verify_access_token
-from app.models.user import AuthProvider
+
 
 GOOGLE_CLIENT_ID = os.getenv("AUTH_GOOGLE_ID")
 

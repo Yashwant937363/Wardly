@@ -1,6 +1,13 @@
 "use client";
 
-import { Clock, RefreshCw, X, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import {
+  Clock,
+  RefreshCw,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PendingJobItem } from "@/src/types/wardrobe-item";
@@ -26,28 +33,40 @@ export default function WardrobePendingModal({
     switch (status.toLowerCase()) {
       case "queued":
         return (
-          <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400 gap-1">
+          <Badge
+            variant="outline"
+            className="bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400 gap-1"
+          >
             <Clock className="w-3 h-3" />
             Queued
           </Badge>
         );
       case "processing":
         return (
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 gap-1 animate-pulse">
+          <Badge
+            variant="outline"
+            className="bg-primary/10 text-primary border-primary/30 gap-1 animate-pulse"
+          >
             <Loader2 className="w-3 h-3 animate-spin" />
             Processing AI Cutout
           </Badge>
         );
       case "completed":
         return (
-          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400 gap-1">
+          <Badge
+            variant="outline"
+            className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400 gap-1"
+          >
             <CheckCircle2 className="w-3 h-3" />
             Completed
           </Badge>
         );
       case "failed":
         return (
-          <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 gap-1">
+          <Badge
+            variant="outline"
+            className="bg-destructive/10 text-destructive border-destructive/30 gap-1"
+          >
             <AlertCircle className="w-3 h-3" />
             Failed
           </Badge>
@@ -71,7 +90,9 @@ export default function WardrobePendingModal({
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold font-heading">Pending Upload Items</h2>
+              <h2 className="text-xl font-bold font-heading">
+                Pending Upload Items
+              </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 AI segmentation and classification processing status.
               </p>
@@ -86,7 +107,9 @@ export default function WardrobePendingModal({
               className="rounded-full text-muted-foreground hover:text-foreground"
               title="Refresh status"
             >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`}
+              />
             </Button>
             <button
               type="button"
@@ -103,16 +126,21 @@ export default function WardrobePendingModal({
           {isLoading && pendingItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <span className="text-sm font-medium">Fetching pending items...</span>
+              <span className="text-sm font-medium">
+                Fetching pending items...
+              </span>
             </div>
           ) : pendingItems.length === 0 ? (
             <div className="text-center py-12 space-y-3">
               <div className="w-14 h-14 rounded-full bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
-              <h3 className="text-base font-semibold">No pending upload jobs</h3>
+              <h3 className="text-base font-semibold">
+                No pending upload jobs
+              </h3>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                All uploaded clothing items have completed AI processing and added to your closet.
+                All uploaded clothing items have completed AI processing and
+                added to your closet.
               </p>
             </div>
           ) : (
@@ -140,7 +168,10 @@ export default function WardrobePendingModal({
                         )}
                       </div>
                       <div className="min-w-0 flex flex-col gap-0.5">
-                        <span className="text-xs font-mono text-muted-foreground truncate" title={jobId}>
+                        <span
+                          className="text-xs font-mono text-muted-foreground truncate"
+                          title={jobId}
+                        >
                           ID: {jobId.slice(-8)}
                         </span>
                         {job.created_at && (
@@ -149,11 +180,6 @@ export default function WardrobePendingModal({
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
-                          </span>
-                        )}
-                        {job.error && job.error.length > 0 && (
-                          <span className="text-[10px] text-destructive truncate">
-                            {job.error.join(", ")}
                           </span>
                         )}
                       </div>

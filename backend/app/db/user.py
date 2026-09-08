@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
-from app.models.user import AuthProvider, Plan, UploadUser, User, UserRole
+from app.models.user import AuthProvider, Plan, User, UserRole
 
 async def get_or_create_user(google_payload: Mapping[str, Any]) -> User:
     google_id = google_payload["sub"]

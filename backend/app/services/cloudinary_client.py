@@ -2,16 +2,14 @@ import asyncio
 import os
 import cloudinary
 import cloudinary.uploader
-from fastapi import UploadFile
 
 
-def _cloudinary_configured() -> None:
+def _cloudinary_configured() -> None: # this is get called in main.py to ensure cloudinary is configured on startup
     cloudinary.config(
         cloud_name=os.environ["CLOUDINARY_CLOUD_NAME"],
         api_key=os.environ["CLOUDINARY_API_KEY"],
         api_secret=os.environ["CLOUDINARY_API_SECRET"],
         secure=True,
-        
     )
 
 def get_cloudinary_folder_path(owner_id: str, upload_id: str) -> str:
