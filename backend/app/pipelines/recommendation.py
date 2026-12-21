@@ -22,7 +22,8 @@ from typing import Any, cast
 from bson import ObjectId
 
 from app.models.outfit_suggestions import OutfitSuggestions
-from app.services.fashion_clip import embed_query
+from app.prompts.recommendation_prompts import RECOMMENDATION_PROMPT, create_outfit_selection_prompt
+from app.services.qwen_embeddings import embed_query
 import asyncio
 from app.models.wardrobe_schema import WardrobeItemDocument
 from app.services.groq_client import get_recommandations as groq_get_recommandation
@@ -44,8 +45,8 @@ async def _vector_search_one_category(
     pipeline = [
         {
             "$vectorSearch": {
-                "index": "wardrobe_vector_index",
-                "path": "embedding",
+                "index": "text_vector_index",
+                "path": "text_embeddings",
                 "queryVector": query_embedding,
                 "numCandidates": max(per_category_limit * 10, 100),
                 "limit": per_category_limit,
@@ -63,6 +64,7 @@ async def _vector_search_one_category(
                 "season": 1,
                 "occasion": 1,
                 "metadata": 1,
+                "image": 1,
                 "score": {"$meta": "vectorSearchScore"},
             }
         },
@@ -108,87 +110,26 @@ async def build_outfit_suggestions(query: str, shortlisted_items: list[dict]) ->
     shortlist; get_outfit_suggestions() double-checks this afterward
     since instruction-following alone isn't a hard guarantee.
     """
-    from google import genai
 
-    print("before calling gemini api")
     catalog_for_prompt = [
         {
             "item_id": str(item["_id"]),
+            "name"  : item.get("name"),
+            "subType": item.get("subType"),
             "category": item.get("category"),
-            "colors": item.get("vision_metadata", {}).get("colors"),
-            "detected_attributes": item.get("vision_metadata", {}).get("detected_attributes"),
-            "fashion_metadata": item.get("fashion_metadata"),
+            "colors": item.get("colors", {}),
+            "occasion": item.get("occasion", []),
+            "season": item.get("season", []),
+            "material": item.get("material"),
+            "metadata": item.get("metadata", {}),   
         }
         for item in shortlisted_items
     ]
 
-    system_prompt = """
-You are an expert personal stylist.
+    
+    user_prompt = create_outfit_selection_prompt(query, catalog_for_prompt)
 
-Your task is to recommend 1-2 complete outfit combinations using ONLY the items
-provided in the wardrobe shortlist.
-
-Rules:
-
-1. Use ONLY the provided wardrobe items.
-   - Never invent new clothing, accessories, colors, or brands.
-   - Never mention garments that are not present in the shortlist.
-
-2. Every selected item MUST be referenced using its exact `item_id`.
-
-3. Each outfit must contain at most one item from each category.
-   (Example: one Topwear, one Bottomwear, one Footwear, one Wristwear, one Neckwear.)
-
-4. Choose items that are compatible with:
-   - the user's occasion
-   - the requested style/theme
-   - season (when applicable)
-   - color harmony
-   - formality level
-
-5. Respect garment compatibility.
-   - Neckties may ONLY be paired with collared shirts
-     (Formal Shirt, Dress Shirt, Button-down Shirt).
-   - Never pair a tie with T-Shirts, hoodies, sweatshirts, or other non-collared tops.
-   - Formal shoes should generally accompany formal or smart-casual outfits.
-   - Sneakers should only be used when appropriate for the requested occasion.
-
-6. Never misrepresent an item.
-   - A T-Shirt is not a Formal Shirt.
-   - Sneakers are not Oxford shoes.
-   - Track pants are not trousers.
-   - Always rely on the item's category, subtype, metadata, and occasion.
-
-7. If the user requests a mandatory item or theme
-   (for example "wear a red tie"),
-   every generated outfit MUST satisfy that requirement using an available wardrobe item.
-
-8. If the wardrobe does not contain the ideal item,
-   acknowledge the limitation and recommend the closest valid alternative.
-   Never invent missing garments.
-
-9. Keep explanations concise and specific to the selected items.
-   Do not mention clothing that is not part of the outfit.
-
-10. Before returning the answer, verify:
-    - Every item exists in the shortlist.
-    - Every item is compatible with the others.
-    - The outfit satisfies the user's request.
-    - No nonexistent items are mentioned.
-"""
-    user_prompt = f"""
-    User request:
-    "{query}"
-
-    Below is the shortlisted wardrobe.
-
-    Select the best possible outfit(s) that satisfy the request while following all compatibility rules.
-
-    Wardrobe:
-    {catalog_for_prompt}
-    """
-
-    data = await groq_get_recommandation(system_prompt=system_prompt, user_prompt=user_prompt)
+    data = await groq_get_recommandation(system_prompt=RECOMMENDATION_PROMPT, user_prompt=user_prompt)
     print("Got Output")
     return data
 
@@ -211,114 +152,6 @@ async def _fetch_missing_image_urls(item_ids: list[str]) -> dict[str, str]:
         str(doc["_id"]): doc.get("image", {}).get("thumbnail_url")
         for doc in docs
     }
-
-_QUERY_ENRICHMENT_PROMPT = """
-You are a fashion retrieval assistant.
-
-Your task is to rewrite the user's outfit request into a generalized visual
-description that maximizes retrieval quality for an image-embedding fashion search
-model (FashionCLIP).
-
-The goal is NOT to design the perfect outfit.
-The goal is to describe the kinds of clothing that should be retrieved from
-the wardrobe.
-
-Guidelines:
-
-1. Describe clothing using broad visual attributes instead of highly specific items.
-   Prefer:
-   - garment categories
-   - colors
-   - fit
-   - style
-   - material (only if implied)
-   - formality level
-
-2. Avoid unnecessary specificity.
-   GOOD:
-   - collared shirt
-   - formal shirt
-   - dark trousers
-   - leather shoes
-   - casual sneakers
-   - neutral colors
-   - smart casual outfit
-
-   BAD:
-   - light blue chambray button-down shirt
-   - slim dark-wash selvedge jeans
-   - brown leather strap watch with stainless steel bezel
-
-3. Preserve every explicit user requirement.
-   If the user specifies:
-   - a color
-   - a garment
-   - a theme
-   - a style
-   then include it exactly.
-
-   Example:
-   "red tie"
-   MUST remain
-   "red tie"
-
-4. Expand implicit requirements into general clothing concepts.
-
-   Example:
-
-   User:
-   "Casual weekend brunch"
-
-   Good description:
-   "A casual smart outfit with a collared shirt or casual top, comfortable trousers or jeans, casual sneakers or loafers, and minimal accessories in relaxed neutral or light colors."
-
-5. Include all garment categories that are likely to be relevant:
-   - topwear
-   - bottomwear
-   - footwear
-   - accessories only when implied or explicitly requested
-
-6. Describe what should appear in images rather than explaining the occasion.
-
-7. Prefer generalized fashion vocabulary that improves semantic retrieval:
-   examples:
-   casual
-   smart casual
-   business casual
-   formal
-   sporty
-   relaxed fit
-   slim fit
-   straight fit
-   neutral colors
-   earth tones
-   monochrome
-   leather shoes
-   sneakers
-   loafers
-   collared shirt
-   formal shirt
-   chinos
-   trousers
-   jeans
-   blazer
-   watch
-   tie
-
-8. Do NOT invent brands, fabrics, patterns, or colors unless implied by the query.
-
-9. Produce one natural paragraph suitable for embedding search.
-
-User request:
-"{query}"
-
-Return ONLY the JSON matching the required schema.
-"""
-
-
-
-
-    
 
 # ----------------------------------------------------------------------
 # Orchestrator
@@ -353,7 +186,7 @@ async def get_outfit_suggestions(query: str, owner_id: str) -> OutfitSuggestions
                     f"Gemini referenced item_id '{outfit_item.item_id}' "
                     "that wasn't in the shortlist — discarding this response."
                 )
-            thumb = item.get("vision_metadata", {}).get("image", {}).get("thumbnail_url")
+            thumb = item.get("image", {}).get("thumbnail_url")
             if thumb:
                 outfit_item.image_url = thumb
             else:

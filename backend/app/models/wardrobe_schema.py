@@ -33,7 +33,7 @@ Design notes (mirrors the TS file's reasoning):
 
 from typing import Annotated, Literal, Type, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.enums.category import Category
 from app.models.wardrobe_item.colors import ColorInfo, Colors
@@ -43,6 +43,56 @@ from app.models.wardrobe_item.image_info import ImageInfo
 
 
 # ---------- Shared Base (every item has these) ----------
+
+
+def _ensure_image_embeddings(data):
+    if not isinstance(data, dict):
+        return data
+    
+    if "embedding" in data and not data.get("image_embeddings"):
+        data["image_embeddings"] = data.get("embedding", [])
+
+    if not data.get("image_embeddings"):
+        image_field = data.get("image")
+        url = None
+        if isinstance(image_field, dict):
+            url = (
+                image_field.get("segmented_url")
+                or image_field.get("thumbnail_url")
+                or image_field.get("original_url")
+            )
+        elif image_field is not None:
+            url = (
+                getattr(image_field, "segmented_url", None)
+                or getattr(image_field, "thumbnail_url", None)
+                or getattr(image_field, "original_url", None)
+            )
+
+        if url:
+            try:
+                import os
+                import urllib.request
+                from app.services.fashion_clip import (
+                    generate_embedding as generate_fashion_embedding,
+                )
+
+                if url.startswith("http://") or url.startswith("https://"):
+                    req = urllib.request.Request(
+                        url, headers={"User-Agent": "Mozilla/5.0"}
+                    )
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        img_bytes = resp.read()
+                    data["image_embeddings"] = generate_fashion_embedding(
+                        img_bytes
+                    )
+                elif os.path.exists(url):
+                    data["image_embeddings"] = generate_fashion_embedding(url)
+            except Exception as e:
+                print(
+                    f"[wardrobe_schema] Warning: Failed generating image_embeddings for item: {e}"
+                )
+
+    return data
 
 
 class WardrobeItemBase(BaseModel):
@@ -58,7 +108,13 @@ class WardrobeItemBase(BaseModel):
     image: ImageInfo
     confidence: ConfidenceScores | None = None
 
-    embedding: list[float]  # 512-dim FashionCLIP image embedding
+    image_embeddings: list[float] = []  # 512-dim FashionCLIP image embedding
+    text_embeddings: list[float] = []  # Qwen text embedding
+
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_embedding_field(cls, data):
+        return _ensure_image_embeddings(data)
 
 
 # ---------- Category-Specific Metadata ----------
@@ -245,8 +301,14 @@ class WardrobeItemDocument(Document):
     occasion: list[str] = []
     image: ImageInfo
     confidence: ConfidenceScores | None = None
-    embedding: list[float] = []
+    image_embeddings: list[float] = []
+    text_embeddings: list[float] = []
     metadata: dict[str, Any] = {}
+
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_embedding_field(cls, data: Any) -> Any:
+        return _ensure_image_embeddings(data)
 
     class Settings:
         name = "wardrobe_items"
@@ -277,10 +339,9 @@ if __name__ == "__main__":
         image=ImageInfo(
             original_url="https://example.com/jacket-original.jpg",
             thumbnail_url="https://example.com/jacket-thumb.jpg",
-            segmented_url="https://example.com/jacket-segmented.png",
         ),
         confidence=ConfidenceScores(overall=0.95, category=0.99, color=0.97, fabric=0.9),
-        embedding=[0.0] * 512,
+        image_embeddings=[0.0] * 512,
         metadata=OuterwearMetadata(closureType="Zip", warmthLevel="Medium"),
     )
     print(jacket.model_dump_json(indent=2))
@@ -294,7 +355,7 @@ if __name__ == "__main__":
             colors=jacket.colors,
             material="x",
             image=jacket.image,
-            embedding=[0.0] * 512,
+            image_embeddings=[0.0] * 512,
             metadata=DrapewearMetadata(  # type: ignore[arg-type]
                 drapeType="Saree", blouseIncluded=True, workType="Plain", fabricWeight="Light"
             ),

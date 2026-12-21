@@ -4,13 +4,13 @@ import {
   Clock,
   RefreshCw,
   X,
-  AlertCircle,
   CheckCircle2,
   Loader2,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { PendingJobItem } from "@/src/types/wardrobe-item";
+import PendingJobCard from "./PendingJobCard";
 
 interface WardrobePendingModalProps {
   isOpen: boolean;
@@ -18,6 +18,7 @@ interface WardrobePendingModalProps {
   pendingItems: PendingJobItem[];
   isLoading: boolean;
   onRefresh: () => void;
+  token?: string;
 }
 
 export default function WardrobePendingModal({
@@ -26,78 +27,41 @@ export default function WardrobePendingModal({
   pendingItems,
   isLoading,
   onRefresh,
+  token,
 }: WardrobePendingModalProps) {
   if (!isOpen) return null;
 
-  const getStatusBadge = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "queued":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400 gap-1"
-          >
-            <Clock className="w-3 h-3" />
-            Queued
-          </Badge>
-        );
-      case "processing":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-primary/10 text-primary border-primary/30 gap-1 animate-pulse"
-          >
-            <Loader2 className="w-3 h-3 animate-spin" />
-            Processing AI Cutout
-          </Badge>
-        );
-      case "completed":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400 gap-1"
-          >
-            <CheckCircle2 className="w-3 h-3" />
-            Completed
-          </Badge>
-        );
-      case "failed":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-destructive/10 text-destructive border-destructive/30 gap-1"
-          >
-            <AlertCircle className="w-3 h-3" />
-            Failed
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="secondary" className="capitalize">
-            {status}
-          </Badge>
-        );
-    }
-  };
+  const waitingCount = pendingItems.filter(
+    (job) => job.status === "waiting_for_user"
+  ).length;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-card border border-border/80 rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col">
+      <div className="bg-card border border-border/80 rounded-3xl max-w-3xl w-full max-h-[90vh] shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <div className="p-6 pb-4 border-b border-border/50 flex items-center justify-between sticky top-0 bg-card z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
+        <div className="p-5 sm:p-6 pb-4 border-b border-border/50 flex items-center justify-between sticky top-0 bg-card z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20 shrink-0">
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold font-heading">
-                Pending Upload Items
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold font-heading">
+                  Pending Upload Jobs
+                </h2>
+                {waitingCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-1">
+                    <HelpCircle className="w-3 h-3" />
+                    {waitingCount} Action Needed
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                AI segmentation and classification processing status.
+                AI background removal, classification, and clarifying questions.
               </p>
             </div>
           </div>
+
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -122,70 +86,38 @@ export default function WardrobePendingModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-4 flex-1">
+        <div className="p-4 sm:p-6 space-y-4 flex-1 overflow-y-auto">
           {isLoading && pendingItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
               <span className="text-sm font-medium">
-                Fetching pending items...
+                Fetching pending upload jobs...
               </span>
             </div>
           ) : pendingItems.length === 0 ? (
-            <div className="text-center py-12 space-y-3">
+            <div className="text-center py-16 space-y-3">
               <div className="w-14 h-14 rounded-full bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
-                <CheckCircle2 className="w-7 h-7" />
+                <CheckCircle2 className="w-7 h-7 text-emerald-500" />
               </div>
               <h3 className="text-base font-semibold">
                 No pending upload jobs
               </h3>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                 All uploaded clothing items have completed AI processing and
-                added to your closet.
+                been added to your closet.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {pendingItems.map((job) => {
                 const jobId = job._id || job.id || Math.random().toString();
                 return (
-                  <div
+                  <PendingJobCard
                     key={jobId}
-                    className="flex items-center justify-between p-3.5 rounded-2xl border border-border/80 bg-card/60 hover:bg-accent/40 transition-colors gap-4"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-14 h-14 rounded-xl bg-muted/50 overflow-hidden shrink-0 border border-border/40">
-                        {job.image_url ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={job.image_url}
-                            alt="Pending wardrobe item"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs font-mono">
-                            No Img
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex flex-col gap-0.5">
-                        <span
-                          className="text-xs font-mono text-muted-foreground truncate"
-                          title={jobId}
-                        >
-                          ID: {jobId.slice(-8)}
-                        </span>
-                        {job.created_at && (
-                          <span className="text-[11px] text-muted-foreground">
-                            {new Date(job.created_at).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="shrink-0">{getStatusBadge(job.status)}</div>
-                  </div>
+                    job={job}
+                    token={token}
+                    onRefresh={onRefresh}
+                  />
                 );
               })}
             </div>
@@ -193,15 +125,15 @@ export default function WardrobePendingModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-border/50 flex justify-between items-center sticky bottom-0 bg-card">
+        <div className="p-4 border-t border-border/50 flex justify-between items-center bg-card shrink-0">
           <span className="text-xs text-muted-foreground">
-            Total Pending: {pendingItems.length}
+            Total Pending: <strong className="text-foreground">{pendingItems.length}</strong>
           </span>
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="rounded-full text-xs"
+            className="rounded-full text-xs px-5"
           >
             Close
           </Button>

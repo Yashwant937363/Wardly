@@ -7,7 +7,7 @@ export interface ColorInfo {
 export interface Colors {
   dominant: ColorInfo[];
   primary_color_family: string;
-  secondary_color_family: string | null;
+  secondary_color_family?: string | null;
 }
 
 export interface ImageInfo {
@@ -29,7 +29,8 @@ export interface ConfidenceScores {
 }
 
 export interface WardrobeItemResponse {
-  id: string;
+  _id?: string;
+  id?: string;
   owner_id: string;
   name: string;
   category: string;
@@ -40,7 +41,29 @@ export interface WardrobeItemResponse {
   occasion: string[];
   image: ImageInfo;
   confidence: ConfidenceScores | null;
+  image_embeddings?: number[];
+  text_embeddings?: number[];
   metadata: Record<string, unknown>;
+}
+
+export type JobStage = "preprocessing" | "analysing" | "completed" | string;
+
+export type JobStatus =
+  | "queued"
+  | "processing"
+  | "waiting_for_user"
+  | "completed"
+  | "failed"
+  | "rejected"
+  | string;
+
+export interface PendingQuestion {
+  id: string;
+  question: string;
+  type?: "single_choice" | "multiple_choice" | "text" | string;
+  options?: string[];
+  answer?: string | string[] | null;
+  reason?: string;
 }
 
 export interface PendingJobItem {
@@ -48,10 +71,18 @@ export interface PendingJobItem {
   id?: string;
   owner_id?: string;
   image_url: string;
-  status: "queued" | "processing" | "completed" | "failed" | string;
+  original_image_url?: string | null;
+  cropped_image_url?: string | null;
+  stage?: JobStage;
+  status: JobStatus;
+  preprocessing_attempts_left?: number;
+  analysis_attempts_left?: number;
+  preprocessing_questions?: PendingQuestion[];
+  analysis_questions?: PendingQuestion[];
   attempts?: number;
   attempts_left?: number;
   error?: string[];
+  completed_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -66,4 +97,21 @@ export interface UploadWardrobeResponse {
 export interface FetchPendingItemsResponse {
   message: string;
   data: PendingJobItem[];
+}
+
+export interface UserInputAnswerPayload {
+  question: string;
+  answer: string | string[];
+}
+
+export interface SubmitUserInputPayload {
+  job_id: string;
+  answers: Record<string, UserInputAnswerPayload>;
+}
+
+export interface SubmitUserInputResponse {
+  message: string;
+  job_id: string;
+  stage: string;
+  status: string;
 }

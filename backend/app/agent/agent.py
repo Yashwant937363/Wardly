@@ -73,7 +73,7 @@ async def run_agent(
         while True:
 
             completion = await _create_completion(
-                model="openai/gpt-oss-120b",
+                models=["openai/gpt-oss-120b","openai/gpt-oss-20b"],
                 function_name="agent_chat",
                 messages=messages,
                 tools=TOOLS,

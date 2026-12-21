@@ -12,7 +12,7 @@ export default function WardrobeItemCard({
   return (
     <Card
       key={item.id}
-      className="group border border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-200 rounded-3xl overflow-hidden flex flex-col"
+      className="group border border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-200 rounded-3xl overflow-hidden flex flex-col p-0"
     >
       {/* Item Image Box */}
       <div className="relative aspect-4/3 w-full bg-muted/40 overflow-hidden">

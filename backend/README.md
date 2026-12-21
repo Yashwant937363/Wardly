@@ -44,39 +44,34 @@ Wardly is a **FastAPI** backend that lets users upload photos of their clothing 
                     └────────────────────────────────────────┼────────────┘
                                                              │
                     ┌──────────────┐  ┌───────────┐  ┌───────▼───────┐
-                    │   MongoDB    │  │ Cloudinary│  │  Google Gemini│
-                    │ Atlas (Vector│  │(Image CDN)│  │  (AI Analysis)│
+                    │   MongoDB    │  │ Cloudinary│  │ OpenRouter &  │
+                    │ Atlas (Vector│  │(Image CDN)│  │ Groq (Vision) │
                     │   Search)    │  └───────────┘  └───────────────┘
                     └──────────────┘
 ```
 
-The system is composed of three main layers:
+The system is composed of four main layers:
 
-1. **API Layer** (`app/api/`) — FastAPI route handlers for item upload, listing, and outfit suggestions.
-2. **Pipeline Layer** (`app/pipelines/`) — Orchestration logic that chains multiple services together.
-3. **Service Layer** (`app/services/`) — Individual AI/ML model wrappers and external API clients.
+1. **API Layer** (`app/api/`) — FastAPI route handlers for item upload, interactive job input, listing, auth, dashboard, and AI agent chat.
+2. **Worker & Pipeline Layer** (`workers/`, `app/pipelines/`) — Redis-backed async worker and two-stage upload & recommendation orchestration.
+3. **Service Layer** (`app/services/`) — AI/ML model wrappers (OpenRouter, Groq, FashionCLIP, Qwen embeddings, SegFormer, rembg) and key management.
+4. **Config Layer** (`app/config/`) — MongoDB (Beanie), Redis, and Cloudinary client initialization.
 
 ---
 
 ## Features
 
-### 📸 Smart Image Upload
+### 📸 Two-Stage Smart Image Upload
 
-- **Image Type Classification** — Gemini detects whether a photo is a flat product shot, mannequin display, on-model shot, or unusable.
-- **Intelligent Segmentation** — Automatically selects the right segmentation method:
-  - **SegFormer** (human parsing) for on-model photos — isolates the garment from the person.
-  - **rembg** (background removal) for product/mannequin shots — extracts the foreground garment.
-- **Cloudinary Upload** — Original, segmented cutout, and mask images are uploaded to Cloudinary with auto-generated thumbnails.
+- **Stage 1: Preprocessing (OpenRouter)** — Evaluates garment presence, detects wear category and sub-type with confidence scores, extracts a bounding box, and crops the garment before uploading to Cloudinary.
+- **Interactive Clarification (`WAITING_FOR_USER`)** — If the image is ambiguous or confidence is below `0.75`, the pipeline pauses and generates structured questions for the user to answer via `POST /api/item/user-input` before resuming.
+- **Stage 2: Deep Analysis (Groq)** — Runs category-specific structured vision analysis on the cropped garment image.
 
-### 🧠 AI-Powered Analysis
+### 🧠 AI-Powered Analysis & Embeddings
 
-- **FashionCLIP Embeddings** — Each item gets a 512-dimensional vector embedding for similarity search.
-- **Gemini Vision Analysis** — Extracts detailed attributes:
-  - Dominant colors (name, RGB, percentage)
-  - Category, subcategory, fit, sleeve length, neck style
-  - Pattern, fabric, texture, closure type
-  - Logo/graphic presence, pockets, hood
-- **Confidence Scores** — Per-attribute confidence levels from the AI model.
+- **FashionCLIP Embeddings** — Each item gets a 512-dimensional visual vector embedding for similarity search.
+- **Qwen Text Embeddings** — Generates text embeddings (`qwen_embeddings.py`) for semantic wardrobe search.
+- **Groq Vision Analysis** — Extracts detailed attributes (dominant colors, category, subcategory, fit, pattern, fabric, texture, closure, category-specific metadata) with per-attribute confidence scores and key rotation (`key_manager.py`).
 
 ### 🔍 Vector Search
 
@@ -85,9 +80,9 @@ The system is composed of three main layers:
 
 ### 👔 AI Outfit Suggestions
 
-- **Context-Aware Styling** — Describe an occasion (e.g., "I want to go to a party") and Gemini generates 1–2 complete outfit combinations from your wardrobe.
-- **Color Coordination** — Gemini considers color harmony and style compatibility.
-- **Defensive Validation** — The system verifies Gemini only references items that actually exist in the shortlist.
+- **Context-Aware Styling** — Describe an occasion (e.g., "I want to go to a party") and the AI agent/pipeline generates complete outfit combinations from your wardrobe.
+- **Color Coordination** — Considers color harmony and style compatibility.
+- **Defensive Validation** — Verifies the model only references items that actually exist in the shortlist.
 
 ### 🗂️ Rich Data Model
 
@@ -101,10 +96,10 @@ The system is composed of three main layers:
 
 | Category          | Technology                                                         |
 | ----------------- | ------------------------------------------------------------------ |
-| **Framework**     | FastAPI, Uvicorn                                                   |
+| **Framework**     | FastAPI, Uvicorn, Beanie (ODM)                                     |
 | **Language**      | Python 3.12+                                                       |
-| **Database**      | MongoDB (with Atlas Vector Search index)                           |
-| **AI / ML**       | Google Gemini 3.5 Flash, FashionCLIP (Marqo), SegFormer B2 Clothes |
+| **Database & Queue** | MongoDB (with Atlas Vector Search index), Redis                 |
+| **AI / ML**       | OpenRouter, Groq Vision, FashionCLIP (Marqo), Qwen3-Embedding, SegFormer B2 Clothes |
 | **Image Proc.**   | rembg, Pillow, NumPy, PyTorch                                      |
 | **Image Hosting** | Cloudinary                                                         |
 | **Package Mgr**   | uv (Python package manager)                                        |
@@ -118,43 +113,47 @@ The system is composed of three main layers:
 backend/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                    # FastAPI app entry point, CORS, static mount
+│   ├── main.py                    # FastAPI app entry point, lifespan, CORS, static mount
 │   ├── exceptions.py              # Custom exception classes
+│   ├── agent/                     # Conversational styling agent & outfit tools
 │   ├── api/
-│   │   ├── __init__.py
-│   │   ├── items.py               # POST/GET /api/items
-│   │   └── suggestions.py         # POST /api/outfit-suggestions/
+│   │   ├── items.py               # /api/item/upload, /user-input, /all, /pending
+│   │   ├── suggestions.py         # POST /api/suggestions/
+│   │   ├── agent.py               # /api/chat & /api/conversations
+│   │   ├── auth.py                # Google OAuth & current user endpoints
+│   │   └── dashboard.py           # /api/dashboard/overview
+│   ├── config/
+│   │   ├── cloudinary_client.py   # Cloudinary upload & thumbnail generation
+│   │   ├── mongo_client.py        # MongoDB & Beanie initialization
+│   │   └── redis_client.py        # Async Redis client & health check
+│   ├── constants/
+│   │   └── redis_keys.py          # Queue keys (PREPROCESSING_QUEUE_KEY)
+│   ├── db/                        # Beanie DB helpers (items, users, api_keys, token_usage)
 │   ├── models/
-│   │   ├── __init__.py
-│   │   ├── classification.py      # Image type & garment category classification
-│   │   ├── clothing_analysis.py   # Detailed clothing attribute analysis
-│   │   ├── outfit.py              # Outfit suggestion response models
+│   │   ├── image_upload_job.py    # Two-stage job state (JobStage, JobStatus)
+│   │   ├── llm/                   # Structured LLM schemas (preprocessing, analysis)
 │   │   └── wardrobe_schema.py     # Full wardrobe item discriminated union
 │   ├── pipelines/
-│   │   ├── __init__.py
-│   │   ├── upload_pipeline.py     # Image upload → analysis → storage
-│   │   └── recommendation.py      # Query → vector search → Gemini styling
+│   │   ├── upload_pipeline.py     # Stage 1 preprocessing & Stage 2 analysis
+│   │   └── recommendation.py      # Query → vector search → outfit styling
+│   ├── prompts/                   # Preprocessing, analysis, and recommendation prompts
 │   ├── services/
-│   │   ├── __init__.py
-│   │   ├── cloudinary_client.py   # Cloudinary upload & thumbnail generation
 │   │   ├── fashion_clip.py        # FashionCLIP embedding (image & text)
-│   │   ├── gemini_client.py       # Google Gemini client singleton
-│   │   ├── mongo_client.py        # MongoDB connection & helpers
+│   │   ├── groq_client.py         # Groq vision analysis client
+│   │   ├── key_manager.py         # API key rotation & usage tracking
+│   │   ├── openrouter_client.py   # OpenRouter preprocessing client
+│   │   ├── qwen_embeddings.py     # Qwen text embedding service
 │   │   ├── rembg_service.py       # Background removal for product shots
 │   │   └── segformer.py           # Human parsing for on-model photos
-│   └── static/
-│       ├── index.html             # Upload demo page
-│       ├── items.html             # Items listing demo page
-│       └── outfits.html           # Outfit suggestions demo page
-├── enums/
-│   └── clothing_item.py           # Shared enums (Category, Fit, Fabric, etc.)
-├── devolepment_data/              # Development/test data (not production)
+│   └── static/                    # Demo HTML pages (index, items, outfits, dashboard)
+├── workers/
+│   └── image_processing_worker.py # Redis queue consumer for upload jobs
+├── tests/                         # Pytest test suite
 ├── .env.example                   # Environment variable template
 ├── .gitignore
 ├── .python-version
 ├── pyproject.toml                 # Project metadata & dependencies
-├── uv.lock                        # Locked dependency versions
-└── yolo11n-seg.pt                 # YOLO segmentation model (reserved)
+└── uv.lock                        # Locked dependency versions
 ```
 
 ---
@@ -169,8 +168,9 @@ backend/
   curl -LsSf https://astral.sh/uv/install.sh | sh
   ```
 - **MongoDB Atlas** cluster with Vector Search enabled
+- **Redis** instance (for job queuing)
 - **Cloudinary** account
-- **Google Gemini API** key
+- **OpenRouter API** key & **Groq API** key(s)
 
 ### Installation
 
@@ -191,18 +191,27 @@ uv sync
 Edit `.env` with your credentials:
 
 ```env
-GEMINI_API_KEY=your_gemini_api_key
+OPENROUTER_API_KEY=your_openrouter_api_key
+GROQ_API_KEYS=your_groq_api_key_1,your_groq_api_key_2
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 MONGODB_URI=your_mongodb_atlas_connection_string
 MONGODB_DB=wardly
+REDIS_URL=redis://localhost:6379
+AUTH_GOOGLE_ID=your_google_client_id
+AUTH_GOOGLE_SECRET=your_google_client_secret
+HF_TOKEN=your_huggingface_token
 ```
 
-### Running the Server
+### Running the Server & Worker
 
 ```bash
+# Start the FastAPI server
 uv run --env-file .env uvicorn app.main:app --reload
+
+# Start the background image processing worker (in a separate terminal)
+uv run --env-file .env -m workers.image_processing_worker
 ```
 
 The server starts at `http://localhost:8000`. Static demo pages are available at:
@@ -284,7 +293,7 @@ Upload a clothing photo. The system automatically classifies the image type, seg
 |--------|--------------------------------------------------|
 | 422 | Image is unusable (blurry, no garment visible) |
 | 400 | Unsupported garment category |
-| 503 | Gemini service temporarily unavailable |
+| 503 | AI service temporarily unavailable |
 
 ### 2. List All Items
 
@@ -354,7 +363,7 @@ Generate outfit combinations based on a natural-language query.
 | Status | Description |
 |--------|--------------------------------------------------|
 | 404 | No wardrobe items found for this user |
-| 502 | Gemini referenced an item not in the shortlist |
+| 502 | AI model referenced an item not in the shortlist |
 | 503 | Styling service temporarily unavailable |
 
 ---
@@ -363,69 +372,34 @@ Generate outfit combinations based on a natural-language query.
 
 ### Upload Pipeline
 
-The upload pipeline (`app/pipelines/upload_pipeline.py`) processes a single clothing image through these stages:
+The upload pipeline (`app/pipelines/upload_pipeline.py`) processes images asynchronously in two stages via `workers/image_processing_worker.py`:
 
 ```
-Upload Image
+POST /api/item/upload → Cloudinary + ImageUploadJob (PREPROCESSING, QUEUED) → Redis Queue
     │
     ▼
-┌──────────────────────────────────────┐
-│ 1. Image Classification (Gemini)     │
-│    - Classifies image_type:          │
-│      product_flat / product_mannequin│
-│      / on_model / unusable           │
-│    - Detects garment category        │
-│    - Returns reason/description      │
-└──────────────┬───────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────┐
-│ 2. Segmentation Routing             │
-│                                     │
-│  ON_MODEL?                          │
-│    ├─ Yes → SegFormer (human parse) │
-│    │        Isolates garment from   │
-│    │        person using cloth      │
-│    │        parsing model           │
-│    │                                │
-│    └─ No  → rembg (background       │
-│               removal)              │
-│              Extracts foreground    │
-│              garment from flat/     │
-│              mannequin shot         │
-│                                     │
-│    Output: cutout PNG + mask PNG    │
-│            + bounding box           │
-└──────────────┬──────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────┐
-│ 3. Cloudinary Upload (parallel)     │
-│    - Original image                 │
-│    - Segmented cutout               │
-│    - Mask image                     │
-│    - Thumbnail (auto-generated URL) │
-└──────────────┬──────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────┐
-│ 4. Concurrent Analysis              │
-│                                     │
-│    ┌─── Gemini Vision ────┐         │
-│    │  - Dominant colors   │         │
-│    │  - Attributes        │         │
-│    │  - Confidence scores │         │
-│    └──────────────────────┘         │
-│                                     │
-│    ┌─── FashionCLIP ─────┐          │
-│    │  - 512-dim embedding │         │
-│    └──────────────────────┘         │
-└──────────────┬──────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────┐
-│ 5. Build Document & Save to MongoDB │
-└─────────────────────────────────────┘
+┌────────────────────────────────────────────────────────┐
+│ Stage 1: Preprocessing (OpenRouter)                    │
+│  - Evaluates garment presence, category, sub-type,     │
+│    confidence scores, and bounding box                 │
+│  - Low confidence / ambiguity → WAITING_FOR_USER       │
+│    (user answers via POST /api/item/user-input)        │
+│  - High confidence → crop & upload to Cloudinary,      │
+│    advance to ANALYSING (QUEUED)                       │
+└───────────────────────────┬────────────────────────────┘
+                            │
+                            ▼
+┌────────────────────────────────────────────────────────┐
+│ Stage 2: Deep Analysis & Embeddings                    │
+│  - Groq Vision: category-specific attributes & colors  │
+│  - FashionCLIP: 512-dim image embedding                │
+│  - Qwen3: text embedding                               │
+└───────────────────────────┬────────────────────────────┘
+                            │
+                            ▼
+┌────────────────────────────────────────────────────────┐
+│ Build WardrobeItemDocument & Save to MongoDB           │
+└────────────────────────────────────────────────────────┘
 ```
 
 ### Recommendation Pipeline
@@ -454,7 +428,7 @@ User Query (e.g., "I want to go to a party")
                │
                ▼
 ┌─────────────────────────────────────┐
-│ 3. Gemini Outfit Generation         │
+│ 3. LLM Outfit Generation             │
 │    - Receives shortlisted items     │
 │    - Builds 1-2 outfit combos       │
 │    - Considers:                     │
@@ -470,7 +444,7 @@ User Query (e.g., "I want to go to a party")
 │    - Verifies all item_ids exist    │
 │      in the shortlist               │
 │    - Fetches missing thumbnail URLs │
-│    - Raises ValueError if Gemini    │
+│    - Raises ValueError if the LLM   │
 │      hallucinated items             │
 └──────────────┬──────────────────────┘
                │
@@ -594,14 +568,17 @@ To enable vector search, create a search index on the `wardrobe_items` collectio
 
 ## Services Overview
 
-### `gemini_client.py`
+### `openrouter_client.py`
 
-Singleton Google Gemini client initialized with the API key from environment variables. Used for:
+OpenRouter async client (via `AsyncOpenAI`) initialized with `OPENROUTER_API_KEY` from environment variables. Used in Stage 1 preprocessing (`preprocessing_image`) for garment detection, category/sub-type classification, confidence scoring, bounding box extraction, and generating clarifying questions when needed.
 
-- Image type classification
-- Garment category detection
-- Detailed clothing attribute analysis
-- Outfit suggestion generation
+### `groq_client.py` & `key_manager.py`
+
+Groq vision analysis client with automatic API key rotation and token usage tracking (`key_manager.py`). Used in Stage 2 (`analyze_image`) for detailed, category-specific garment attribute extraction.
+
+### `qwen_embeddings.py`
+
+Generates text embeddings for wardrobe items and search queries (`generate_embedding`).
 
 ### `fashion_clip.py`
 
@@ -627,20 +604,13 @@ Background removal for product/mannequin shots using `rembg`:
 - Generates alpha mask and bounding box
 - Raises `UnusableImageError` if no foreground detected
 
-### `cloudinary_client.py`
+### `app/config/` (`cloudinary_client.py`, `mongo_client.py`, `redis_client.py`)
 
-Cloudinary integration:
+Infrastructure configuration and clients:
 
-- `upload_to_cloudinary(file_path, folder)` — uploads and returns secure URL
-- `build_thumbnail_url(original_url, width)` — generates on-the-fly thumbnail URL via Cloudinary transformations
-
-### `mongo_client.py`
-
-MongoDB connection management:
-
-- Thread-safe singleton `MongoClient` (connection pooling)
-- `save_wardrobe_item(document)` — inserts a document
-- `_mongo_safe(value)` — recursively converts ObjectId to string for JSON serialization
+- `cloudinary_client.py` — uploads images and builds on-the-fly thumbnail URLs
+- `mongo_client.py` — async MongoDB & Beanie ODM initialization (`init_db`, `close_db`, `_mongo_safe`)
+- `redis_client.py` — async Redis client for job queuing and rate/usage middleware
 
 ---
 
@@ -653,7 +623,7 @@ Custom exceptions defined in `app/exceptions.py`:
 | `UnusableImageError`       | 422         | Image is too blurry, cropped, or has no clear garment |
 | `UnsupportedCategoryError` | 400         | Garment category has no SegFormer label mapping       |
 
-API routes handle these with appropriate HTTP status codes and descriptive error messages. Gemini `ServerError` exceptions are caught and returned as 503 (Service Unavailable).
+API routes handle these with appropriate HTTP status codes and descriptive error messages. Upstream LLM/API errors are caught and returned with appropriate 5xx status codes.
 
 ---
 
@@ -676,9 +646,7 @@ API routes handle these with appropriate HTTP status codes and descriptive error
 ### Running Tests
 
 ```bash
-# (Tests not yet implemented — run the pipeline directly)
-uv run python -m app.pipelines.upload_pipeline
-uv run python -m app.pipelines.recommendation
+uv run pytest
 ```
 
 ### Code Style
@@ -688,4 +656,4 @@ The project follows standard Python conventions. Key patterns:
 - **Lazy-loaded singletons** for ML models (loaded on first use, cached globally)
 - **`asyncio.to_thread`** for blocking operations (ML inference, network calls)
 - **Pydantic v2** for all data validation and serialization
-- **Structured output** with Gemini's `response_format` schema for reliable JSON parsing
+- **Structured output** with JSON schema validation for reliable LLM parsing

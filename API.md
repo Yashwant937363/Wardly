@@ -129,6 +129,7 @@ Uploads up to 10 wardrobe item images concurrently to Cloudinary and queues them
     {
       "id": "66d6a1f8e123456789abcdef",
       "image_url": "https://res.cloudinary.com/.../image.jpg",
+      "stage": "preprocessing",
       "status": "queued",
       "attempts": 3,
       "error": []
@@ -137,40 +138,64 @@ Uploads up to 10 wardrobe item images concurrently to Cloudinary and queues them
 }
 ```
 
+#### Job Stage Enum Values
+- `"preprocessing"`: Image background removal, cropping, and validation.
+- `"analysing"`: AI category detection, metadata extraction, and vector embedding.
+- `"completed"`: Pipeline finished; item saved to wardrobe closet.
+
 #### Job Status Enum Values
 - `"queued"`: Waiting in queue.
-- `"processing"`: Currently undergoing AI background removal & analysis.
+- `"processing"`: Currently undergoing AI processing stage.
+- `"waiting_for_user"`: Needs user input (answering ambiguous questions before continuing).
 - `"completed"`: Processing complete, item added to wardrobe closet.
 - `"failed"`: Processing failed.
+- `"rejected"`: Image rejected (e.g. non-clothing item detected).
 
 #### Error Responses
 - `400 Bad Request`: Unsupported image type or corrupted image content.
+- `401 Unauthorized`: Missing or invalid Bearer token.
 - `413 Request Entity Too Large`: Exceeds max file count (10) or max file size limit (10MB per file / 50MB total).
+- `500 Internal Server Error`: Cloudinary upload failure.
 
 ---
 
-### 2.2 Synchronous Single Item Upload & AI Pipeline
-Uploads a single item image and processes it synchronously (segmentation, background cutout, feature extraction, vector embedding, and database storage).
+### 2.2 Submit User Input for Upload Job
+Submits answers to AI clarifying questions when an upload job status is `"waiting_for_user"`. Upon submission, re-queues the job into Redis to resume processing.
 
 - **Method**: `POST`
-- **Endpoint**: `/api/item`
-- **Auth Required**: Optional / Form param (`owner_id`)
+- **Endpoint**: `/api/item/user-input`
+- **Auth Required**: Yes (`Bearer <access_token>`)
 - **Headers**:
-  - `Content-Type: multipart/form-data`
+  - `Content-Type: application/json`
 
-#### Form Data Parameters
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `file` | File | Yes | Image file to upload |
-| `owner_id` | string | No | User ID (Defaults to `"user_123"`) |
+#### Request Body
+```json
+{
+  "job_id": "66d6a1f8e123456789abcdef",
+  "answers": {
+    "q1": {
+      "question": "Please specify the clothing category.",
+      "answer": "Topwear"
+    }
+  }
+}
+```
 
 #### Response (`200 OK`)
-Returns the complete saved Wardrobe Item Document object.
+```json
+{
+  "message": "User input recorded and job re-queued for processing.",
+  "job_id": "66d6a1f8e123456789abcdef",
+  "stage": "preprocessing",
+  "status": "queued"
+}
+```
 
 #### Error Responses
-- `400 Bad Request`: Unsupported category detected.
-- `422 Unprocessable Entity`: Unusable image (e.g., no clothing detected).
-- `503 Service Unavailable`: AI service temporarily unavailable.
+- `400 Bad Request`: Invalid `job_id` format, or job is not in `"waiting_for_user"` status.
+- `401 Unauthorized`: Missing or invalid Bearer token.
+- `403 Forbidden`: Authenticated user does not own this job.
+- `404 Not Found`: Job ID not found.
 
 ---
 
@@ -190,25 +215,30 @@ Retrieves all completed wardrobe items for the authenticated user.
       "_id": "66d6a501a9b8c7d6e5f40123",
       "owner_id": "64f1ab23c4e5f...",
       "name": "Navy Blue Cotton Shirt",
-      "category": "tops",
+      "category": "topwear",
       "subType": "Shirt",
       "colors": {
-        "primary": { "name": "Navy Blue", "rgb": [15, 32, 67] },
-        "secondary": null
+        "dominant": [
+          { "name": "Navy Blue", "rgb": [15, 32, 67], "percentage": 90 }
+        ],
+        "primary_color_family": "Blue"
       },
       "material": "Cotton",
-      "season": ["spring", "summer"],
-      "occasion": ["casual", "workwear"],
+      "season": ["Spring", "Summer"],
+      "occasion": ["Casual", "Workwear"],
       "image": {
-        "url": "https://res.cloudinary.com/.../original.jpg",
-        "segmented_url": "https://res.cloudinary.com/.../cutout.png"
+        "original_url": "https://res.cloudinary.com/.../original.jpg",
+        "segmented_url": "https://res.cloudinary.com/.../cutout.png",
+        "thumbnail_url": "https://res.cloudinary.com/.../thumb.jpg"
       },
       "confidence": {
+        "overall": 0.95,
         "category": 0.98,
-        "subType": 0.95,
-        "colors": 0.92,
-        "overall": 0.95
+        "color": 0.92,
+        "fabric": 0.90
       },
+      "image_embeddings": [0.012, -0.045],
+      "text_embeddings": [0.003, 0.081],
       "metadata": {
         "neckline": "Collar",
         "sleeveLength": "Long Sleeve",
@@ -219,10 +249,13 @@ Retrieves all completed wardrobe items for the authenticated user.
 }
 ```
 
+#### Error Responses
+- `401 Unauthorized`: Missing or invalid Bearer token.
+
 ---
 
 ### 2.4 Fetch Pending / Processing Upload Jobs
-Retrieves all active or pending upload jobs for the authenticated user to display processing status / progress indicators in the frontend.
+Retrieves all active or pending upload jobs for the authenticated user to display processing progress or render clarifying question prompts in the UI.
 
 - **Method**: `GET`
 - **Endpoint**: `/api/item/pending`
@@ -237,15 +270,35 @@ Retrieves all active or pending upload jobs for the authenticated user to displa
       "_id": "66d6a1f8e123456789abcdef",
       "owner_id": "64f1ab23c4e5f...",
       "image_url": "https://res.cloudinary.com/.../image.jpg",
-      "status": "processing",
+      "original_image_url": "https://res.cloudinary.com/.../image.jpg",
+      "cropped_image_url": null,
+      "stage": "preprocessing",
+      "status": "waiting_for_user",
+      "preprocessing_attempts_left": 3,
+      "analysis_attempts_left": 3,
+      "preprocessing_questions": [
+        {
+          "id": "q1",
+          "question": "Is this item topwear or outerwear?",
+          "type": "single_choice",
+          "options": ["topwear", "outerwear"],
+          "answer": null,
+          "reason": "Image layout ambiguity"
+        }
+      ],
+      "analysis_questions": [],
       "attempts_left": 3,
       "error": [],
+      "completed_at": null,
       "created_at": "2026-09-03T12:05:00Z",
       "updated_at": "2026-09-03T12:05:05Z"
     }
   ]
 }
 ```
+
+#### Error Responses
+- `401 Unauthorized`: Missing or invalid Bearer token.
 
 ---
 
@@ -259,6 +312,9 @@ Retrieves all wardrobe item documents directly from the database without authent
 #### Response (`200 OK`)
 Returns an array of raw MongoDB Wardrobe Item Documents.
 
+#### Error Responses
+- `500 Internal Server Error`: Database query error.
+
 ---
 
 ## ✨ 3. Outfit Suggestions Endpoint (`/api/outfit-suggestions`)
@@ -268,7 +324,7 @@ Generates styled outfit combinations from the user's closet based on a natural l
 
 - **Method**: `POST`
 - **Endpoint**: `/api/outfit-suggestions/`
-- **Auth Required**: No (Pass `owner_id` in request body)
+- **Auth Required**: No (Pass `owner_id` in request body; defaults to `"user_123"`)
 - **Headers**:
   - `Content-Type: application/json`
 
@@ -289,13 +345,13 @@ Generates styled outfit combinations from the user's closet based on a natural l
       "items": [
         {
           "item_id": "66d6a501a9b8c7d6e5f40123",
-          "category": "tops",
+          "category": "topwear",
           "reason": "Crisp navy button-down provides a clean, tailored base.",
           "image_url": "https://res.cloudinary.com/.../cutout.png"
         },
         {
           "item_id": "66d6a501a9b8c7d6e5f40456",
-          "category": "bottoms",
+          "category": "bottomwear",
           "reason": "Beige chinos complement the navy shirt perfectly.",
           "image_url": "https://res.cloudinary.com/.../cutout.png"
         }
@@ -309,15 +365,15 @@ Generates styled outfit combinations from the user's closet based on a natural l
 #### Error Responses
 - `400 Bad Request`: Query string cannot be empty.
 - `404 Not Found`: No wardrobe items found in user's closet.
-- `502 Bad Gateway`: AI styling synthesis error.
+- `502 Bad Gateway`: AI styling synthesis error or item selection mismatch.
 - `503 Service Unavailable`: Styling service temporarily unavailable.
 
 ---
 
-## 🤖 4. AI Agent Chat Endpoint (`/api/agent`)
+## 🤖 4. AI Agent Chat Endpoints (`/api/agent`)
 
 ### 4.1 Chat with Wardly AI Agent
-Sends a message to the Wardly AI agent. The agent can maintain multi-turn chat history, answer fashion questions, and automatically call tools such as `generate_outfit`.
+Sends a message to the Wardly AI agent. The agent maintains multi-turn chat history, answers fashion questions, and automatically executes tool calls such as `generate_outfit`.
 
 - **Method**: `POST`
 - **Endpoint**: `/api/agent/chat`
@@ -329,15 +385,15 @@ Sends a message to the Wardly AI agent. The agent can maintain multi-turn chat h
 ```json
 {
   "message": "Can you recommend a casual outfit for rainy weather?",
-  "conversation_id": "66d6b2f1e987654321fedcba"
+  "conversation_id": "66d6b000e987654321fed000"
 }
 ```
-*Note*: Set `conversation_id` to `null` on the first message to auto-generate a new conversation. Pass the returned `conversation_id` in subsequent requests to maintain context.
+*Note*: Set `conversation_id` to `null` or omit it on the first message to auto-generate a new conversation. Pass the returned `conversation_id` in subsequent requests to preserve multi-turn context.
 
 #### Response (`200 OK`)
 ```json
 {
-  "conversation_id": "66d6b2f1e987654321fedcba",
+  "conversation_id": "66d6b000e987654321fed000",
   "messages": [
     {
       "id": "66d6b2f1e987654321fedcba",
@@ -391,13 +447,15 @@ Sends a message to the Wardly AI agent. The agent can maintain multi-turn chat h
 
 #### Error Responses
 - `400 Bad Request`: Empty message string.
-- `404 Not Found`: Resource or item not found.
+- `401 Unauthorized`: Missing or invalid Bearer token.
+- `404 Not Found`: Conversation or resource not found.
+- `500 Internal Server Error`: Authenticated user profile missing ID.
 - `503 Service Unavailable`: Wardly agent temporarily unavailable.
 
 ---
 
 ### 4.2 Fetch User Conversations List
-Retrieves all conversation sessions owned by the authenticated user, sorted by creation timestamp (newest first).
+Retrieves all conversation sessions owned by the authenticated user, sorted by creation timestamp descending.
 
 - **Method**: `GET`
 - **Endpoint**: `/api/agent/conversations`
@@ -417,13 +475,13 @@ Retrieves all conversation sessions owned by the authenticated user, sorted by c
 ```
 
 #### Error Responses
-- `401 Unauthorized`: Invalid or missing access token.
+- `401 Unauthorized`: Missing or invalid Bearer token.
 - `500 Internal Server Error`: Authenticated user profile missing ID.
 
 ---
 
 ### 4.3 Fetch Single Conversation Details
-Retrieves details for a single conversation record owned by the authenticated user.
+Retrieves details for a specific conversation session owned by the authenticated user.
 
 - **Method**: `GET`
 - **Endpoint**: `/api/agent/conversations/{conversation_id}`
@@ -446,8 +504,8 @@ Retrieves details for a single conversation record owned by the authenticated us
 ```
 
 #### Error Responses
-- `401 Unauthorized`: Invalid or missing access token.
-- `404 Not Found`: Conversation not found or does not belong to the user.
+- `401 Unauthorized`: Missing or invalid Bearer token.
+- `404 Not Found`: Conversation not found or does not belong to user.
 - `500 Internal Server Error`: Authenticated user profile missing ID.
 
 ---
@@ -518,16 +576,15 @@ Retrieves all historical message documents for a specific conversation owned by 
 
 #### Error Responses
 - `400 Bad Request`: Invalid conversation ID format.
-- `401 Unauthorized`: Invalid or missing access token.
+- `401 Unauthorized`: Missing or invalid Bearer token.
 - `500 Internal Server Error`: Authenticated user profile missing ID.
 
 ---
 
-
 ## 📊 5. Dashboard Endpoint (`/api/dashboard`)
 
 ### 5.1 Token Usage & API Health Overview
-Fetches real-time rate limit statistics, API key usage counters, model usage totals, and recent request logs. (Used by dashboard analytics UI).
+Fetches real-time rate limit statistics, API key usage counters, model usage totals, and recent request logs.
 
 - **Method**: `GET`
 - **Endpoint**: `/api/dashboard/overview`
@@ -551,11 +608,14 @@ Fetches real-time rate limit statistics, API key usage counters, model usage tot
   ],
   "totals_today": { "tokens": 1500, "requests": 25 },
   "totals_minute": { "tokens": 120, "requests": 2 },
-  "by_function_today": [ ... ],
-  "by_model_today": [ ... ],
-  "recent": [ ... ]
+  "by_function_today": [],
+  "by_model_today": [],
+  "recent": []
 }
 ```
+
+#### Error Responses
+- `500 Internal Server Error`: Metric accumulation error.
 
 ---
 
@@ -588,6 +648,51 @@ async function uploadWardrobeImages(files, authToken) {
 }
 ```
 
+### TypeScript / Axios Example: Submit Clarifying User Input
+
+```typescript
+import axios from 'axios';
+
+interface UserInputAnswer {
+  question: string;
+  answer: string | string[];
+}
+
+interface SubmitUserInputPayload {
+  job_id: string;
+  answers: Record<string, UserInputAnswer>;
+}
+
+interface SubmitUserInputResponse {
+  message: string;
+  job_id: string;
+  stage: string;
+  status: string;
+}
+
+async function submitJobAnswers(
+  jobId: string,
+  answers: Record<string, UserInputAnswer>,
+  authToken: string
+): Promise<SubmitUserInputResponse> {
+  const response = await axios.post<SubmitUserInputResponse>(
+    'http://localhost:8000/api/item/user-input',
+    {
+      job_id: jobId,
+      answers: answers
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        'Content-Type': 'application/json'
+      }
+    }
+  );
+
+  return response.data;
+}
+```
+
 ### TypeScript / Axios Example: AI Agent Chat
 
 ```typescript
@@ -600,10 +705,19 @@ interface AgentChatRequest {
 
 interface AgentChatResponse {
   conversation_id: string;
-  message: string;
-  data: Array<{
-    tool: string;
-    data: any;
+  messages: Array<{
+    id: string;
+    conversation_id: string;
+    owner_id: string;
+    role: string;
+    content: string;
+    tool_calls: Array<{
+      id: string;
+      name: string;
+      arguments: Record<string, any>;
+      result?: any;
+    }>;
+    created_at: string;
   }>;
 }
 

@@ -17,12 +17,12 @@ from app.api.auth import router as auth_router
 from app.api.agent import router as agent_router
 
 from app.middlewares.redis_middleware import redis_middleware
-from app.services.mongo_client import close_db, init_db, _mongo_safe
+from app.config.mongo_client import close_db, init_db, _mongo_safe
 from app.models.wardrobe_schema import WardrobeItemDocument
 from app.services.fashion_clip import _load_fashion_clip_tokenizer, _load_fashion_clip
-from app.services.redis_client import close_redis
+from app.config.redis_client import close_redis
 from app.services.rembg_service import _load_rembg_model
-from app.services.cloudinary_client import _cloudinary_configured
+from app.config.cloudinary_client import _cloudinary_configured
 from app.services.key_manager import init_on_startup
 
 @asynccontextmanager

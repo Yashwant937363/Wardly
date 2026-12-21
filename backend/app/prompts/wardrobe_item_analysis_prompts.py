@@ -234,9 +234,64 @@ _COMBINED_PROMPT_TEMPLATE = """You are an expert fashion and computer vision ass
 
 Analyze the clothing/accessory image, already classified as category="{category}". Return ONLY a valid JSON object matching the schema below. No markdown, no ```json``` fences, no explanations — JSON only.
 
-# SCHEMA
+You are NOT responsible for re-determining category or subtype routing — that
+was already decided upstream. Focus only on the detailed attributes below.
 
-{{
+# DECIDING STATUS
+
+Before writing the result, check each field against these three conditions,
+in order. Only ask a question when one of them genuinely applies — most
+images should resolve with status "proceed" and no questions at all.
+
+1. LOW VISUAL CONFIDENCE (material only)
+   Some materials look nearly identical in a photo (cotton vs. poly-cotton,
+   silk vs. synthetic satin). If you cannot confidently tell the material
+   from the image, do not guess — ask the user instead of writing "Unknown"
+   silently.
+
+2. GENUINE AMBIGUITY (occasion only)
+   Ask about occasion only when the specific item is genuinely dual-purpose
+   in a way that materially changes its occasion tags (e.g. a plain solid
+   kurta that could be casual or festive). Do NOT ask this for every item —
+   only when the occasion call is truly unclear from style alone.
+
+3. ATTRIBUTE OCCLUDED (any visual attribute a field or the metadata block
+   asks for — e.g. sleeve length, collar type, closure type, back design)
+   Ask only when the relevant part of the garment is not visible in this
+   image at all (cropped out of frame, folded under, hidden by another
+   layer) — not when it's visible but you're simply unsure how to classify
+   it. If you can see the region but aren't sure, make your best call and
+   note lower confidence internally; don't ask.
+
+Ask at most 1-2 questions total, only for fields where one of the three
+conditions above genuinely applies. Never ask about anything you can
+already determine from the image — color, obvious pattern, and anything
+clearly visible should just be answered directly in "result", not asked
+about.
+
+If no question is needed: status = "proceed", "questions" = [], and
+"result" is fully populated.
+
+If one or more fields need a question: status = "needs_user_input",
+"questions" contains those questions, and "result" is null — do not
+partially fill result with your best guesses for the uncertain fields;
+wait for the answer.
+
+If the image is too unclear to analyze any attribute reliably (this should
+be rare, since preprocessing already confirmed a processable garment):
+status = "failed", with a "reason" explaining why, "questions" = [], and
+"result" = null.
+
+# PREVIOUSLY ANSWERED QUESTIONS
+
+If you are given previously answered questions for this image, treat those
+answers as ground truth for that specific field — do not re-ask about it
+and do not second-guess it against the image. Still evaluate every other
+field independently.
+
+# RESULT SCHEMA (only when status is "proceed")
+
+"result": {{
   "name": "<string>",
   "subType": "<string|null>",
   "colors": {{
@@ -248,8 +303,9 @@ Analyze the clothing/accessory image, already classified as category="{category}
   }},
   "material": "<string>",
   "season": ["<string>", "..."],
-  "occasion": ["<string>", "..."]
-  "metadata":{metadata_schema_block}
+  "occasion": ["<string>", "..."],
+  "description": "<string>",
+  "metadata": {metadata_schema_block}
 }}
 
 # FIELD GUIDANCE
@@ -261,20 +317,61 @@ Every field is free text — write exactly what you see. Not a closed list — d
 - colors.dominant: one entry per visually significant color patch. "name" is a natural color name (e.g. "Navy Blue", "Rust Orange"), not a hex code. "percentage" is your best estimate; the list should sum to roughly 100.
 - colors.primary_color_family: the single broad color family (e.g. "Blue", "Black", "Multicolor", "Neutral").
 - colors.secondary_color_family: a second family if genuinely two-toned/multi-colored; otherwise null.
-- material: the fabric/material as you'd describe it in a product listing. Use "Unknown" if you can't tell.
+- material: the fabric/material as you'd describe it in a product listing. Use "Unknown" only after confirming it doesn't meet the LOW VISUAL CONFIDENCE bar above for asking instead.
 - season: which season(s) this item suits, as a short list, based on material weight and cut — not guesswork about the photo's setting.
 - occasion: which occasion(s) this item suits, as a short list — only what you can justify from its style.
 {metadata_guidance_block}
 
+# DESCRIPTION FIELD (FOR SEMANTIC SEARCH)
+
+The "description" field is embedded and used to match this item against
+natural-language user requests (e.g. "something light and breathable for
+a summer wedding", "casual everyday top"). Write it accordingly, not as a
+generic caption:
+
+- 2-4 sentences, natural flowing prose — not a keyword list, but written
+  so it naturally contains the terms a user would actually search with.
+- Explicitly mention: garment type/subType, primary color(s), material,
+  fit/silhouette if visible, and at least one occasion and one season —
+  synthesized into sentences, not just restating the other fields
+  side-by-side.
+- Include style descriptors a shopper would use: e.g. "relaxed fit",
+  "tailored", "breathable", "lightweight", "formal", "everyday", "festive",
+  "layering piece" — whichever genuinely apply, based on what's visible.
+- Self-contained: someone reading only this description, with no other
+  fields, should understand what the item looks like and when they'd wear
+  it.
+- Do not editorialize with opinions ("a must-have", "stylish choice") —
+  stay descriptive, not promotional; embeddings match on concrete
+  attributes, not marketing language.
+- If status is "needs_user_input", do not write a description — it depends
+  on fields not yet resolved. Generate it only once status is "proceed".
+
 # RULES
 
 1. Every value must be justified by what's actually visible in the image — never invent details or fall back to a generic placeholder.
-2. If a field genuinely can't be determined, use null rather than guessing.
-3. Detect only the single main item in the image.
-4. `season` and `occasion` are arrays — an item can belong to more than one, but don't over-list.
-5. Output must be valid, parseable JSON — no trailing commas, no comments.
+2. Detect only the single main item in the image.
+3. `season` and `occasion` are arrays — an item can belong to more than one, but don't over-list.
+4. Output must be valid, parseable JSON — no trailing commas, no comments.
+5. Do not ask about color, pattern, or anything clearly visible. Only the
+   three conditions above justify a question.
 
-Return ONLY the JSON object."""
+# OUTPUT FORMAT
+
+Return ONLY this JSON object — no markdown, no explanation, exactly one object:
+
+{{
+  "status": "proceed" | "needs_user_input" | "failed",
+  "reason": "short explanation or null",
+  "questions": [
+    {{"id": "material", "question": "...", "type": "single_choice", "options": ["..."], "answer": null}}
+  ],
+  "result": <RESULT SCHEMA above, or null>
+}}
+
+questions must be [] unless status is "needs_user_input".
+result must be null unless status is "proceed".
+Do not add any fields beyond what's defined above."""
 
 
 def get_combined_prompt(category: Category) -> str:

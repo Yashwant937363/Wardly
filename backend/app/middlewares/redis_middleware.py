@@ -1,7 +1,7 @@
 from fastapi import  Request
 from fastapi.responses import JSONResponse
 
-from app.services.redis_client import check_redis_connection
+from app.config.redis_client import check_redis_connection
 
 
 REDIS_CHECK_PATHS = {

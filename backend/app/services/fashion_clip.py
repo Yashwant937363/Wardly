@@ -32,18 +32,33 @@ def _load_fashion_clip() -> tuple[Any, Any]:
     return _fashion_clip_model, _fashion_clip_preprocess
  
  
-def generate_embedding(image_path: str) -> list[float]:
+import io
+from pathlib import Path
+
+
+def generate_embedding(image_input: Any) -> list[float]:
     """
-    Generate a 512-dim, unit-normalized embedding for a garment cutout,
+    Generate a 512-dim, unit-normalized embedding for a garment cutout or image,
     for similarity search / outfit matching via MongoDB Atlas Vector Search.
+    Supports file path, PIL Image, bytes, or BytesIO.
     """
     import torch
     t0 = time.time()
     model, preprocess = _load_fashion_clip()
- 
-    image = Image.open(image_path).convert("RGB")
+
+    if isinstance(image_input, Image.Image):
+        image = image_input.convert("RGB")
+    elif isinstance(image_input, (str, Path)):
+        image = Image.open(image_input).convert("RGB")
+    elif isinstance(image_input, bytes):
+        image = Image.open(io.BytesIO(image_input)).convert("RGB")
+    elif isinstance(image_input, io.BytesIO):
+        image = Image.open(image_input).convert("RGB")
+    else:
+        image = Image.open(image_input).convert("RGB")
+
     image_tensor = preprocess(image).unsqueeze(0)  # type: ignore[misc]
- 
+
     with torch.no_grad():
         image_features = model.encode_image(image_tensor, normalize=True)
     print(f"image embeddings: {time.time() - t0:.2f}s")

@@ -49,7 +49,8 @@ FUNCTION_TOKEN_BUDGET: dict[str, int] = {
     "classify_image": 3_500,
     "analyze_image": 4_000,
     "get_recommandations": 4_000,
-    "agent_chat":2000,
+    "generate_item_description": 2_500,
+    "agent_chat": 2000,
 }
 
 TOKEN_BUFFER_FACTOR = 2

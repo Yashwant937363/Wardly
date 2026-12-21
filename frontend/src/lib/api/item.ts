@@ -3,6 +3,8 @@ import {
   PendingJobItem,
   UploadWardrobeResponse,
   FetchPendingItemsResponse,
+  SubmitUserInputPayload,
+  SubmitUserInputResponse,
 } from "@/src/types/wardrobe-item";
 
 const SERVER_URL =
@@ -42,9 +44,6 @@ export async function getWardrobeItems(
       method: "GET",
       headers: {
         Authorization: authHeader,
-      },
-      next: {
-        revalidate: 60,
       },
     });
 
@@ -144,6 +143,46 @@ export async function getPendingWardrobeItems(
     console.error("Error fetching pending wardrobe items:", error);
     return [];
   }
+}
+
+/**
+ * Submits user responses to clarifying questions for a pending upload job (/api/item/user-input).
+ * @param payload - Object containing job_id and answers dictionary
+ * @param token - Authorization token
+ */
+export async function submitJobUserInput(
+  payload: SubmitUserInputPayload,
+  token?: string,
+): Promise<SubmitUserInputResponse> {
+  const cleanServerUrl = SERVER_URL.trim().replace(/\/$/, "");
+  const url = `${cleanServerUrl}/api/item/user-input`;
+
+  const authHeader = token
+    ? token.startsWith("Bearer ")
+      ? token
+      : `Bearer ${token}`
+    : "";
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: authHeader,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.detail ||
+        errorData.message ||
+        `Submitting user input failed with status ${response.status}`,
+    );
+  }
+
+  const data: SubmitUserInputResponse = await response.json();
+  return data;
 }
 
 export const fetchWardrobeItems = getWardrobeItems;

@@ -286,6 +286,7 @@ export default function WardrobeClientView({
         pendingItems={pendingItems}
         isLoading={isFetchingPending}
         onRefresh={fetchPending}
+        token={token}
       />
     </div>
   );

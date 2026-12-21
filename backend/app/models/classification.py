@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import List, Optional
 from enums.clothing_item import *
-from app.models.wardrobe_schema import Category
+from app.enums.category import Category
 from pydantic import BaseModel
 
 
